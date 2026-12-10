@@ -1037,3 +1037,18 @@ label {
     padding: 0 !important;
   }
 }
+
+/* ===== PocketHR ceria boost ===== */
+:root{--ph-orange:#ff6b2b;--ph-amber:#f59e0b;--ph-yellow:#eab308}
+body{background:radial-gradient(1000px 500px at 0% -10%,rgba(255,107,43,.18),transparent 60%),radial-gradient(800px 450px at 110% 5%,rgba(234,179,8,.12),transparent 55%),#0b0d14}
+.top{background:linear-gradient(135deg,rgba(255,107,43,.16),rgba(234,179,8,.06)),#111521;border-bottom:1px solid rgba(255,255,255,.06)}
+.brand-name span{background:linear-gradient(90deg,var(--ph-orange),var(--ph-yellow));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand-sub{color:#ffb36b;letter-spacing:.04em}
+.primary-btn{background:linear-gradient(135deg,var(--ph-orange),var(--ph-yellow))!important;color:#fff!important;border:0!important;border-radius:14px;font-weight:700;box-shadow:0 8px 22px -8px rgba(255,107,43,.6)}
+.tabs{background:rgba(17,21,33,.92)!important;backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.06)}
+.lock-box{border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 80px -20px rgba(255,107,43,.35);border-radius:22px}
+.lock-box h2 span{color:var(--ph-amber)}
+#toast{border-radius:14px}
+button{transition:transform .15s ease,filter .15s ease}
+button:hover{filter:brightness(1.08)}
+button:active{transform:scale(.97)}

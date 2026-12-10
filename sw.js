@@ -1,4 +1,4 @@
-const CACHE = 'pockethr-v5';
+const CACHE = 'pockethr-v6';
 const ASSETS = [
   './',
   './index.html',
