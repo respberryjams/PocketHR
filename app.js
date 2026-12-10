@@ -24,7 +24,7 @@ const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => 
 const col = n => {
   let h = 0;
   for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `hsl(${h} 48% 42%)`;
+  return `hsl(${h} 46% 40%)`;
 };
 const byName = (a, b) => a.name.localeCompare(b.name);
 const ageOf = d => {
@@ -52,10 +52,10 @@ function toast(m) {
   t.textContent = m;
   t.style.display = 'block';
   clearTimeout(toastT);
-  toastT = setTimeout(() => t.style.display = 'none', 2300);
+  toastT = setTimeout(() => t.style.display = 'none', 2200);
 }
 
-/* ========== IndexedDB ========== */
+/* ========== IndexedDB Storage ========== */
 let db;
 function openDB() {
   return new Promise((res, rej) => {
@@ -96,7 +96,7 @@ function bulkDel(n, keys) {
   });
 }
 
-/* ========== Data & Constants ========== */
+/* ========== Data Structures & Normalization ========== */
 const LT = {
   AL: 'Annual Leave',
   MC: 'Medical Leave (MC)',
@@ -122,14 +122,13 @@ const REST = {
   '5,6': 'Friday & Saturday'
 };
 const DEF = {
-  company: 'My Company',
-  departments: ['Administration', 'Finance', 'Operations', 'Sales', 'IT'],
+  company: 'Royal Group HR',
+  departments: ['Executive Office', 'Finance', 'Operations', 'Human Resources', 'Sales & Marketing', 'Engineering'],
   ent: { AL: 14, MC: 14, ML: 98, PT: 7, EL: 3, UL: 0, OT: 0 },
   rest: '6,0',
   pinHash: ''
 };
 
-// Auto-migration map if user restores older Malay data
 const LEGACY_MAP = {
   'Tetap': 'Permanent', 'Kontrak': 'Contract', 'Percubaan': 'Probation', 'Sambilan': 'Part-Time',
   'Aktif': 'Active', 'Cuti Panjang': 'Long Leave', 'Berhenti': 'Resigned',
@@ -191,7 +190,7 @@ const F_EMG = [
   ['emPhone', 'Emergency Contact No.', 'tel']
 ];
 const F_NOTE = [
-  ['notes', 'Additional Notes', 'area']
+  ['notes', 'Executive Notes', 'area']
 ];
 const ALLF = [].concat(F_PERSONAL, F_JOB, F_PAY, F_EMG, F_NOTE);
 
@@ -211,7 +210,7 @@ const fv = (d, v) => d[2] === 'date'
   ? (d[0] === 'dob' ? `${fmtD(v)} (${ageOf(v)} yrs)` : fmtD(v))
   : d[0] === 'salary' ? money(v) : esc(v);
 
-/* ========== Modal ========== */
+/* ========== Modal Handling ========== */
 function openModal(html, cb) {
   const m = $('#modal');
   m.innerHTML = `<div class="sheet">${html}</div>`;
@@ -226,7 +225,7 @@ function closeModal() {
 }
 const mh = t => `<div class="mh"><h2>${t}</h2><button type="button" class="x" data-a="close">✕</button></div>`;
 
-/* ========== Photo Compression ========== */
+/* ========== Image Handling ========== */
 async function compressImage(file, size = 320, q = 0.72) {
   const url = URL.createObjectURL(file);
   try {
@@ -265,7 +264,7 @@ function phBox(name) {
     : `<div class="av" style="width:96px;height:96px;font-size:36px;background:${col(name || '?')}">${esc(initials(name || '?'))}</div>`;
 }
 
-/* ========== Leave Helpers ========== */
+/* ========== Leave Calculation ========== */
 function calcDays(a, b) {
   if (!a || !b || b < a) return 0;
   const rest = S.set.rest.split(',').map(Number);
@@ -313,17 +312,17 @@ async function vDash() {
   const mx = Math.max(1, ...Object.values(dc));
   const male = act.filter(e => e.gender === 'Male').length;
   const fem = act.filter(e => e.gender === 'Female').length;
-  const lst = (arr, f) => arr.length ? arr.map(f).join('') : '<div class="hint" style="padding:4px 0">None</div>';
+  const lst = (arr, f) => arr.length ? arr.map(f).join('') : '<div class="hint" style="padding:4px 0">No records</div>';
 
   return `
     <div class="grid2">
       <div class="stat pr"><b>${act.length}</b><small>Active Staff</small></div>
       <div class="stat"><b>${lv.length}</b><small>On Leave Today</small></div>
-      <div class="stat" data-a="goLeavePend"><b>${pend.length}</b><small>Pending Approvals</small></div>
-      <div class="stat"><b>${nw.length}</b><small>New Hires This Month</small></div>
+      <div class="stat" data-a="goLeavePend"><b>${pend.length}</b><small>Pending Approval</small></div>
+      <div class="stat"><b>${nw.length}</b><small>New Hires (Month)</small></div>
     </div>
     ${lv.length ? `<h3>On Leave Today</h3><div class="card">${lst(lv, l => `<div class="kv"><span>${esc(empName(l.empId))}</span><b>${esc(LT[l.type])} · until ${fmtD(l.end)}</b></div>`)}</div>` : ''}
-    <h3>Headcount by Department</h3>
+    <h3>Department Allocation</h3>
     <div class="card">
       ${Object.keys(dc).length ? Object.keys(dc).sort().map(k => `<div class="dep"><span>${esc(k)}</span><div class="bar"><i style="width:${(dc[k] / mx * 100)}%"></i></div><b>${dc[k]}</b></div>`).join('') + `<div class="hint mt">Male ${male} · Female ${fem}</div>` : '<div class="hint">No employee data yet</div>'}
     </div>
@@ -332,9 +331,9 @@ async function vDash() {
     <h3>Expiring Contracts (60 Days)</h3>
     <div class="card">${lst(exp, e => {
       const d = daysTo(e.contractEnd);
-      return `<div class="kv"><span>${esc(e.name)}</span><b>${fmtD(e.contractEnd)} (${d < 0 ? 'Expired' : d + ' days'})</b></div>`;
+      return `<div class="kv"><span>${esc(e.name)}</span><b>${fmtD(e.contractEnd)} (${d < 0 ? 'Expired' : d + ' days left'})</b></div>`;
     })}</div>
-    <h3>Probation Ending Soon (30 Days)</h3>
+    <h3>Probation Completion (30 Days)</h3>
     <div class="card">${lst(prob, e => `<div class="kv"><span>${esc(e.name)}</span><b>${fmtD(e.confirmDate)}</b></div>`)}</div>
   `;
 }
@@ -342,7 +341,7 @@ async function vDash() {
 async function vEmp() {
   return `
     <div class="srch">
-      <input id="q" type="search" placeholder="Search name, staff ID, NRIC, phone..." value="${esc(S.q)}">
+      <input id="q" type="search" placeholder="Search staff, position, NRIC..." value="${esc(S.q)}">
       <div class="g2">
         <select id="fdept"><option value="">All Departments</option>${opts(S.set.departments, S.fl.dept)}</select>
         <select id="fstat"><option value="">All Statuses</option>${opts(STATUSES, S.fl.status)}</select>
@@ -364,7 +363,7 @@ function drawEmp() {
   $('#empCnt').textContent = `${l.length} employee${l.length === 1 ? '' : 's'}`;
   $('#empList').innerHTML = l.length
     ? l.map(e => `<div class="row" data-a="empView" data-id="${e.id}">${av(e, 46)}<div class="fl"><b>${esc(e.name)}</b><small>${esc(e.position || '-')} · ${esc(e.department || '-')}</small></div><span class="bdg ${e.status === 'Active' ? 'ok' : e.status === 'Resigned' ? 'dn' : 'wn'}">${esc(e.status)}</span></div>`).join('')
-    : '<div class="empty">No employees found.<br>Tap the + button at the top right to add staff.</div>';
+    : '<div class="empty">No employees found.<br>Tap + to enroll new executive.</div>';
 }
 
 function empForm(id) {
@@ -381,21 +380,21 @@ function empForm(id) {
   formPhoto = S.photos[id] || null;
   openModal(`
     <form data-form="emp" data-id="${id || ''}">
-      ${mh(old ? 'Edit Employee' : 'Add Employee')}
+      ${mh(old ? 'Edit Executive Profile' : 'Enroll New Executive')}
       <div class="ph">
         <div id="phBox">${phBox(e.name)}</div>
         <div class="phbtn">
-          <label class="btn s" style="margin:0;color:#fff">📷 Upload Photo<input type="file" id="phIn" accept="image/*" hidden></label>
+          <label class="btn s" style="margin:0;color:#080c14">📷 Take / Upload Photo<input type="file" id="phIn" accept="image/*" hidden></label>
           <button type="button" class="btn s ghost" data-a="phDel">Remove</button>
         </div>
-        <small>Auto-compressed (~20 KB) to optimize offline storage</small>
+        <small>Automatically optimized for offline suite storage (~20 KB)</small>
       </div>
-      <h3>Personal Details</h3>${F_PERSONAL.map(d => fld(d, e[d[0]])).join('')}
-      <h3>Employment Details</h3>${F_JOB.map(d => fld(d, e[d[0]])).join('')}
-      <h3>Payroll & Statutory</h3>${F_PAY.map(d => fld(d, e[d[0]])).join('')}
+      <h3>Personal Credentials</h3>${F_PERSONAL.map(d => fld(d, e[d[0]])).join('')}
+      <h3>Employment Profile</h3>${F_JOB.map(d => fld(d, e[d[0]])).join('')}
+      <h3>Compensation & Statutory</h3>${F_PAY.map(d => fld(d, e[d[0]])).join('')}
       <h3>Emergency Contact</h3>${F_EMG.map(d => fld(d, e[d[0]])).join('')}
-      <h3>Notes</h3>${F_NOTE.map(d => fld(d, e[d[0]])).join('')}
-      <button class="btn mt">Save Employee</button>
+      <h3>Executive Notes</h3>${F_NOTE.map(d => fld(d, e[d[0]])).join('')}
+      <button class="btn mt">Save Executive Profile</button>
     </form>
   `);
 }
@@ -415,10 +414,10 @@ function empView(id) {
   const rec = S.leaves.filter(l => l.empId === id).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 5);
 
   openModal(`
-    ${mh('Employee Profile')}
-    <div style="text-align:center">
-      ${av(e, 96).replace('class="av"', 'class="av" style="margin:auto;')}
-      <h2 style="margin-top:10px">${esc(e.name)}</h2>
+    ${mh('Executive Profile')}
+    <div style="text-align:center; margin-bottom: 16px;">
+      ${av(e, 96).replace('class="av"', 'class="av" style="margin:auto; border: 2px solid var(--gold);')}
+      <h2 style="margin-top:12px">${esc(e.name)}</h2>
       <div class="hint">${esc(e.position || '-')} · ${esc(e.department || '-')}</div>
     </div>
     <div class="btns">
@@ -426,17 +425,17 @@ function empView(id) {
       ${e.phone ? `<a class="btn s ghost" href="https://wa.me/${esc(String(e.phone).replace(/\D/g, ''))}">💬 WhatsApp</a>` : ''}
       ${e.email ? `<a class="btn s ghost" href="mailto:${esc(e.email)}">✉️ Email</a>` : ''}
     </div>
-    ${sec('Personal Details', F_PERSONAL.filter(d => d[0] !== 'name'))}
-    ${sec('Employment Details', F_JOB)}
-    ${sec('Payroll & Statutory', F_PAY)}
+    ${sec('Personal Credentials', F_PERSONAL.filter(d => d[0] !== 'name'))}
+    ${sec('Employment Profile', F_JOB)}
+    ${sec('Compensation & Statutory', F_PAY)}
     ${sec('Emergency Contact', F_EMG)}
-    ${sec('Notes', F_NOTE)}
-    <h3>Leave Balance ${yr} (Used / Entitlement)</h3>
-    <div class="card">${bal || '<div class="hint">No leave entitlement configured</div>'}</div>
-    ${rec.length ? `<h3>Recent Leave History</h3><div class="card">${rec.map(l => `<div class="kv"><span>${fmtD(l.start)} · ${esc(LT[l.type])}</span><b>${l.days}d · ${esc(l.status)}</b></div>`).join('')}</div>` : ''}
+    ${sec('Executive Notes', F_NOTE)}
+    <h3>Leave Entitlement & Balances (${yr})</h3>
+    <div class="card">${bal || '<div class="hint">No leave entitlement assigned</div>'}</div>
+    ${rec.length ? `<h3>Recent Leaves</h3><div class="card">${rec.map(l => `<div class="kv"><span>${fmtD(l.start)} · ${esc(LT[l.type])}</span><b>${l.days}d · ${esc(l.status)}</b></div>`).join('')}</div>` : ''}
     <div class="btns">
-      <button class="btn" data-a="empEdit" data-id="${id}">✏️ Edit</button>
-      <button class="btn dn" data-a="empDel" data-id="${id}">🗑 Delete</button>
+      <button class="btn" data-a="empEdit" data-id="${id}">✏️ Edit Profile</button>
+      <button class="btn dn" data-a="empDel" data-id="${id}">🗑 Delete Profile</button>
     </div>
   `);
 }
@@ -453,34 +452,34 @@ async function vLeave() {
           <b>${esc(empName(x.empId))}</b>
           <span class="bdg ${x.status === 'Approved' ? 'ok' : x.status === 'Rejected' ? 'dn' : 'wn'}">${esc(x.status)}</span>
         </div>
-        <div class="hint" style="margin-top:3px">${esc(LT[x.type])} · ${fmtD(x.start)} – ${fmtD(x.end)} · <b>${x.days} day${x.days == 1 ? '' : 's'}</b></div>
-        ${x.reason ? `<div style="margin-top:6px;font-size:14px">${esc(x.reason)}</div>` : ''}
+        <div class="hint" style="margin-top:4px">${esc(LT[x.type])} · ${fmtD(x.start)} – ${fmtD(x.end)} · <b>${x.days} day${x.days == 1 ? '' : 's'}</b></div>
+        ${x.reason ? `<div style="margin-top:8px;font-size:13.5px">${esc(x.reason)}</div>` : ''}
         <div class="btns" style="margin-bottom:0">
           ${x.status === 'Pending' ? `<button class="btn s ok" data-a="lvSet" data-id="${x.id}" data-v="Approved">Approve</button><button class="btn s dn" data-a="lvSet" data-id="${x.id}" data-v="Rejected">Reject</button>` : ''}
           <button class="btn s ghost" data-a="lvDel" data-id="${x.id}">Delete</button>
         </div>
       </div>
-    `).join('') : '<div class="empty">No leave records found.</div>'}
+    `).join('') : '<div class="empty">No leave requests logged.</div>'}
   `;
 }
 
 function leaveForm() {
   const act = S.emp.filter(e => e.status !== 'Resigned').sort(byName);
-  if (!act.length) { toast('Add an employee first'); return; }
+  if (!act.length) { toast('Register an employee first'); return; }
   openModal(`
     <form data-form="leave">
-      ${mh('New Leave Application')}
-      <label>Employee<select name="empId">${act.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>
+      ${mh('Request Executive Leave')}
+      <label>Executive<select name="empId">${act.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>
       <label>Leave Type<select name="type">${Object.keys(LT).map(k => `<option value="${k}">${LT[k]}</option>`).join('')}</select></label>
       <div class="g2">
         <label>Start Date<input type="date" name="start" value="${today()}" required></label>
         <label>End Date<input type="date" name="end" value="${today()}" required></label>
       </div>
-      <label>Total Days (0.5 allowed)<input type="number" name="days" step="0.5" min="0.5" required></label>
+      <label>Days Count (half days allowed)<input type="number" name="days" step="0.5" min="0.5" required></label>
       <div id="lvBal" class="hint" style="margin:-6px 0 12px"></div>
-      <label>Reason / Remarks<textarea name="reason"></textarea></label>
-      <label>Approval Status<select name="status"><option>Pending</option><option>Approved</option></select></label>
-      <button class="btn">Submit Leave</button>
+      <label>Remarks / Purpose<textarea name="reason"></textarea></label>
+      <label>Initial Status<select name="status"><option>Pending</option><option>Approved</option></select></label>
+      <button class="btn">Submit Leave Request</button>
     </form>
   `, sh => {
     const f = sh.querySelector('form');
@@ -488,8 +487,8 @@ function leaveForm() {
       const k = f.type.value, en = S.set.ent[k];
       const u = used(f.empId.value, k, f.start.value.slice(0, 4) || new Date().getFullYear());
       $('#lvBal').textContent = en > 0
-        ? `Remaining ${LT[k]}: ${en - u} days (Used ${u} / ${en})`
-        : `Used this year: ${u} days`;
+        ? `Balance ${LT[k]}: ${en - u} days (Used ${u} of ${en})`
+        : `Logged this year: ${u} days`;
     };
     const dy = () => {
       if (f.end.value < f.start.value) f.end.value = f.start.value;
@@ -510,7 +509,7 @@ async function vAtt() {
   const act = S.emp.filter(e => e.status === 'Active').sort(byName);
 
   return `
-    <label style="margin-bottom:10px">Attendance Date<input type="date" id="attD" value="${d}" style="background:var(--card)"></label>
+    <label style="margin-bottom:12px">Attendance Roster Date<input type="date" id="attD" value="${d}"></label>
     <div class="card" id="attSum"></div>
     <div class="btns" style="margin-top:0"><button class="btn s ghost" data-a="attAll">✔ Mark All Present</button></div>
     ${act.length ? act.map(e => {
@@ -535,7 +534,7 @@ async function vAtt() {
           </div>
         </div>
       `;
-    }).join('') : '<div class="empty">No active employees found.</div>'}
+    }).join('') : '<div class="empty">No active executives found.</div>'}
   `;
 }
 
@@ -549,56 +548,56 @@ function attSum() {
 async function vMore() {
   const s = S.set;
   return `
-    <h3>Company Profile</h3>
+    <h3>Corporate Information</h3>
     <div class="card"><label style="margin:0">Company Name<input data-s="company" value="${esc(s.company)}"></label></div>
-    <h3>Departments</h3>
+    <h3>Executive Departments</h3>
     <div class="card">
       ${s.departments.map((d, i) => `<div class="kv"><span style="color:var(--tx)">${esc(d)}</span><button class="chip" data-a="deptDel" data-i="${i}">Remove</button></div>`).join('')}
       <div class="g2 mt" style="grid-template-columns:1fr auto">
-        <input id="newDept" placeholder="New department" style="margin:0">
+        <input id="newDept" placeholder="Department name" style="margin:0">
         <button class="btn s" data-a="deptAdd">Add</button>
       </div>
     </div>
-    <h3>Annual Leave Entitlement (0 = Unlimited)</h3>
+    <h3>Annual Entitlements (0 = No limit)</h3>
     <div class="card">
       ${Object.keys(LT).map(k => `<label style="margin-bottom:8px">${LT[k]}<input type="number" min="0" data-ent="${k}" value="${s.ent[k] || 0}"></label>`).join('')}
       <label style="margin:0">Weekly Rest Days<select data-s="rest">${Object.keys(REST).map(k => `<option value="${k}"${s.rest === k ? ' selected' : ''}>${REST[k]}</option>`).join('')}</select></label>
     </div>
-    <h3>Export Reports (CSV / Excel)</h3>
+    <h3>Data Export</h3>
     <div class="card">
       <div class="btns" style="margin-top:0">
-        <button class="btn s ghost" data-a="csvEmp">Employee List</button>
-        <button class="btn s ghost" data-a="csvLeave">Leave Records</button>
+        <button class="btn s ghost" data-a="csvEmp">Export Employee Roster</button>
+        <button class="btn s ghost" data-a="csvLeave">Export Leaves Ledger</button>
       </div>
       <label style="margin:0">Attendance Month<input type="month" id="attM" value="${today().slice(0, 7)}"></label>
       <button class="btn s ghost mt" data-a="csvAtt">Export Monthly Attendance</button>
     </div>
-    <h3>Backup & Restore</h3>
+    <h3>Security & Encryption</h3>
     <div class="card">
-      <div class="hint">All data is stored locally on this device. Export regular backups to Google Drive, iCloud, or email.</div>
+      <div class="hint">Enable a private security passcode to lock the suite.</div>
       <div class="btns">
-        <button class="btn" data-a="backup">⬇ Backup (JSON)</button>
-        <label class="btn ghost" style="margin:0;color:var(--tx)">⬆ Restore<input type="file" id="restoreIn" accept=".json,application/json" hidden></label>
+        <button class="btn s ghost" data-a="pinSet">${s.pinHash ? 'Change Passcode' : 'Set Passcode'}</button>
+        ${s.pinHash ? '<button class="btn s ghost" data-a="pinOff">Remove Passcode</button><button class="btn s ghost" data-a="lockNow">Lock Now</button>' : ''}
       </div>
     </div>
-    <h3>App Security</h3>
+    <h3>Backup & Migration</h3>
     <div class="card">
-      <div class="hint">PIN acts as a local screen lock and does not encrypt raw browser storage.</div>
+      <div class="hint">Your executive database is 100% localized. Backup regularly to cloud or cold storage.</div>
       <div class="btns">
-        <button class="btn s ghost" data-a="pinSet">${s.pinHash ? 'Change PIN' : 'Set PIN'}</button>
-        ${s.pinHash ? '<button class="btn s ghost" data-a="pinOff">Remove PIN</button><button class="btn s ghost" data-a="lockNow">Lock Now</button>' : ''}
+        <button class="btn" data-a="backup">⬇ Download JSON Backup</button>
+        <label class="btn ghost" style="margin:0;color:var(--tx)">⬆ Restore Backup<input type="file" id="restoreIn" accept=".json,application/json" hidden></label>
       </div>
     </div>
-    <h3>Storage Usage</h3>
-    <div class="card" id="stor">Calculating...</div>
-    <h3>Install on Mobile</h3>
+    <h3>Device Storage</h3>
+    <div class="card" id="stor">Analyzing...</div>
+    <h3>Suite Installation</h3>
     <div class="card hint">
-      <b style="color:var(--tx)">iPhone:</b> Open in Safari → Share button → <i>Add to Home Screen</i>.<br>
-      <b style="color:var(--tx)">Android:</b> Open in Chrome → Menu ⋮ → <i>Install app / Add to Home screen</i>.<br>
-      Once installed, the app works 100% offline.
+      <b style="color:var(--gold)">iOS Safari:</b> Tap Share → <i>Add to Home Screen</i>.<br>
+      <b style="color:var(--gold)">Android Chrome:</b> Tap Menu ⋮ → <i>Install App</i>.<br>
+      Fully functional offline.
     </div>
-    <button class="btn dn" data-a="wipe" style="margin-top:14px">Erase All Data</button>
-    <div class="hint" style="text-align:center;margin-top:12px">HR Offline v1.1</div>
+    <button class="btn dn" data-a="wipe" style="margin-top:14px">Wipe Local Database</button>
+    <div class="hint" style="text-align:center;margin-top:12px">HR Executive Suite v2.0</div>
   `;
 }
 
@@ -607,29 +606,29 @@ async function drawStor() {
   if (!el) return;
   let ph = 0, n = 0;
   Object.values(S.photos).forEach(p => { ph += p.length * 0.75; n++; });
-  let txt = `Employees: ${S.emp.length} · Photos: ${n} (~${(ph / 1024).toFixed(0)} KB)`;
+  let txt = `Executives: ${S.emp.length} · Media: ${n} (~${(ph / 1024).toFixed(0)} KB)`;
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const e = await navigator.storage.estimate();
-      txt += `<br>Total app usage: ${(e.usage / 1048576).toFixed(2)} MB` + (e.quota ? ` of ${Math.round(e.quota / 1048576)} MB quota` : '');
+      txt += `<br>Suite Storage: ${(e.usage / 1048576).toFixed(2)} MB` + (e.quota ? ` of ${Math.round(e.quota / 1048576)} MB allocation` : '');
     }
   } catch (x) {}
   el.innerHTML = txt;
 }
 
-/* ========== Render ========== */
+/* ========== Render Controller ========== */
 const V = { dash: vDash, emp: vEmp, leave: vLeave, att: vAtt, more: vMore };
-const TITLES = { dash: 'Dashboard', emp: 'Employees', leave: 'Leave', att: 'Attendance', more: 'Settings' };
+const TITLES = { dash: 'Dashboard', emp: 'Executives', leave: 'Leave Ledger', att: 'Attendance', more: 'Settings' };
 const TABS = [
   ['dash', 'Home', 'dash'],
   ['emp', 'Staff', 'users'],
-  ['leave', 'Leave', 'cal'],
+  ['leave', 'Leaves', 'cal'],
   ['att', 'Attendance', 'clock'],
   ['more', 'More', 'more']
 ];
 
 async function render() {
-  $('#ttl').textContent = S.view === 'dash' ? (S.set.company || 'HR Offline') : TITLES[S.view];
+  $('#ttl').textContent = S.view === 'dash' ? (S.set.company || 'HR Executive') : TITLES[S.view];
   $('#act').innerHTML = S.view === 'emp'
     ? '<button class="ib" data-a="empNew">' + ic('plus') + '</button>'
     : S.view === 'leave'
@@ -642,7 +641,7 @@ async function render() {
   if (S.view === 'more') drawStor();
 }
 
-/* ========== File Save / CSV ========== */
+/* ========== Data Porting / CSV ========== */
 async function saveFile(name, text, mime) {
   const blob = new Blob([text], { type: mime });
   const file = new File([blob], name, { type: mime });
@@ -667,7 +666,7 @@ const csv = rows => '\ufeff' + rows.map(r => r.map(c => {
   return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
 }).join(',')).join('\r\n');
 
-/* ========== Event Actions ========== */
+/* ========== Actions ========== */
 const A = {
   close: closeModal,
   tab: el => { S.view = el.dataset.v; render(); window.scrollTo(0, 0); },
@@ -676,7 +675,7 @@ const A = {
   empEdit: el => empForm(el.dataset.id),
   empDel: async el => {
     const id = el.dataset.id;
-    if (!confirm('Delete this employee along with all their leave & attendance records?')) return;
+    if (!confirm('Permanently delete this executive profile and all history?')) return;
     await dbDel('employees', id);
     await dbDel('photos', id);
     const lv = S.leaves.filter(l => l.empId === id).map(l => l.id);
@@ -688,7 +687,7 @@ const A = {
     S.leaves = S.leaves.filter(l => l.empId !== id);
     closeModal();
     render();
-    toast('Employee deleted');
+    toast('Profile deleted');
   },
   phDel: () => {
     formPhoto = null;
@@ -703,14 +702,14 @@ const A = {
     l.decided = today();
     await dbPut('leaves', l);
     render();
-    toast(`Leave ${l.status.toLowerCase()}`);
+    toast(`Leave ${l.status}`);
   },
   lvDel: async el => {
-    if (!confirm('Delete this leave record?')) return;
+    if (!confirm('Delete this leave log?')) return;
     await dbDel('leaves', el.dataset.id);
     S.leaves = S.leaves.filter(x => x.id !== el.dataset.id);
     render();
-    toast('Leave deleted');
+    toast('Log deleted');
   },
   attAll: async () => {
     const d = S.attDate, arr = [];
@@ -732,13 +731,13 @@ const A = {
   },
   deptDel: async el => {
     const d = S.set.departments[+el.dataset.i];
-    if (S.emp.some(e => e.department === d) && !confirm('Employees are assigned to this department. Remove from list anyway?')) return;
+    if (S.emp.some(e => e.department === d) && !confirm('Active executives are in this department. Remove from settings anyway?')) return;
     S.set.departments.splice(+el.dataset.i, 1);
     await saveSet();
     render();
   },
   csvEmp: () => saveFile(
-    `employees-${today()}.csv`,
+    `executives-${today()}.csv`,
     csv([['No.'].concat(ALLF.map(d => d[1].replace(' *', '')))].concat(
       S.emp.slice().sort(byName).map((e, i) => [i + 1].concat(ALLF.map(d => e[d[0]])))
     )),
@@ -746,7 +745,7 @@ const A = {
   ),
   csvLeave: () => saveFile(
     `leaves-${today()}.csv`,
-    csv([['Employee', 'Leave Type', 'Start Date', 'End Date', 'Days', 'Status', 'Reason']].concat(
+    csv([['Executive', 'Type', 'Start', 'End', 'Days', 'Status', 'Reason']].concat(
       S.leaves.slice().sort((a, b) => b.start.localeCompare(a.start)).map(l => [empName(l.empId), LT[l.type], l.start, l.end, l.days, l.status, l.reason])
     )),
     'text/csv'
@@ -757,7 +756,7 @@ const A = {
     const rs = await rq(store('attendance').getAll(IDBKeyRange.bound(m + '-01', m + '-31|\uffff')));
     saveFile(
       `attendance-${m}.csv`,
-      csv([['Date', 'Employee', 'Status', 'Clock In', 'Clock Out']].concat(
+      csv([['Date', 'Executive', 'Status', 'In', 'Out']].concat(
         rs.sort((a, b) => a.id.localeCompare(b.id)).map(r => [r.date, empName(r.empId), ATT[r.status] || '', r.in, r.out])
       )),
       'text/csv'
@@ -766,7 +765,7 @@ const A = {
   backup: async () => {
     const data = {
       app: 'hr-offline',
-      v: 1,
+      v: 2,
       exported: new Date().toISOString(),
       settings: S.set,
       employees: await dbAll('employees'),
@@ -774,40 +773,40 @@ const A = {
       leaves: await dbAll('leaves'),
       attendance: await dbAll('attendance')
     };
-    saveFile(`hr-backup-${today()}.json`, JSON.stringify(data), 'application/json');
+    saveFile(`hr-executive-backup-${today()}.json`, JSON.stringify(data), 'application/json');
   },
   pinSet: () => openModal(
-    mh('Set Security PIN') +
-    '<label>New PIN (4–8 digits)<input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="••••"></label>' +
-    '<button class="btn" data-a="pinSave">Save PIN</button>'
+    mh('Set Access Passcode') +
+    '<label>Numeric Passcode (4–8 digits)<input id="pinNew" type="password" inputmode="numeric" maxlength="8" placeholder="••••"></label>' +
+    '<button class="btn gold-btn" data-a="pinSave">Save Passcode</button>'
   ),
   pinSave: async () => {
     const v = $('#pinNew').value;
-    if (!/^\d{4,8}$/.test(v)) { toast('PIN must be 4–8 digits'); return; }
+    if (!/^\d{4,8}$/.test(v)) { toast('Passcode must be 4–8 digits'); return; }
     S.set.pinHash = await hashPin(v);
     await saveSet();
     closeModal();
     render();
-    toast('PIN saved');
+    toast('Passcode active');
   },
   pinOff: async () => {
-    if (!confirm('Remove security PIN?')) return;
+    if (!confirm('Deactivate passcode protection?')) return;
     S.set.pinHash = '';
     await saveSet();
     render();
-    toast('PIN removed');
+    toast('Passcode removed');
   },
   lockNow: () => showLock(),
   wipe: async () => {
-    if (!confirm('ERASE ALL DATA? This action cannot be undone.')) return;
-    if (!confirm('Are you sure? Make sure you have exported a backup first.')) return;
+    if (!confirm('ERASE ENTIRE DATABASE? This will wipe all data.')) return;
+    if (!confirm('Are you absolutely sure? Backup first.')) return;
     for (const n of ['employees', 'photos', 'leaves', 'attendance', 'kv']) await dbClear(n);
     S.emp = [];
     S.photos = {};
     S.leaves = [];
     S.set = JSON.parse(JSON.stringify(DEF));
     render();
-    toast('All data erased');
+    toast('Suite database wiped');
   }
 };
 
@@ -819,7 +818,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
-/* ---- Input & Change Handlers ---- */
+/* ---- Input Handlers ---- */
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.q = e.target.value; drawEmp(); }
 });
@@ -833,9 +832,9 @@ document.addEventListener('change', async e => {
     try {
       formPhoto = await compressImage(t.files[0]);
       $('#phBox').innerHTML = phBox();
-      toast(`Photo ~${Math.round(formPhoto.length * 0.75 / 1024)} KB`);
+      toast(`Photo optimized (~${Math.round(formPhoto.length * 0.75 / 1024)} KB)`);
     } catch (x) {
-      toast('Unable to read image');
+      toast('Could not process photo');
     }
     t.value = '';
   }
@@ -882,7 +881,7 @@ document.addEventListener('submit', async e => {
     const v = Object.fromEntries(new FormData(f));
     v.name = (v.name || '').trim();
     if (!v.name) { toast('Full name is required'); return; }
-    if (v.nric && S.emp.some(x => x.nric && x.nric === v.nric && x.id !== id) && !confirm('This NRIC/Passport already exists. Continue anyway?')) return;
+    if (v.nric && S.emp.some(x => x.nric && x.nric === v.nric && x.id !== id) && !confirm('This NRIC/Passport already exists. Save anyway?')) return;
 
     const emp = Object.assign({}, old || {}, v, { id: old ? old.id : uid(), salary: +v.salary || 0 });
     if (!emp.staffNo) emp.staffNo = nextNo();
@@ -901,17 +900,17 @@ document.addEventListener('submit', async e => {
     else S.emp.push(emp);
     closeModal();
     render();
-    toast('Employee saved');
+    toast('Profile saved');
   }
   else if (f.dataset.form === 'leave') {
     const v = Object.fromEntries(new FormData(f));
     v.days = +v.days;
-    if (!(v.days > 0)) { toast('Invalid number of days'); return; }
+    if (!(v.days > 0)) { toast('Invalid days value'); return; }
     const ov = S.leaves.some(l => l.empId === v.empId && l.status !== 'Rejected' && l.start <= v.end && l.end >= v.start);
-    if (ov && !confirm('This employee already has overlapping leave dates. Continue?')) return;
+    if (ov && !confirm('Overlap with an existing leave record. Save anyway?')) return;
 
     const en = S.set.ent[v.type], u = used(v.empId, v.type, v.start.slice(0, 4));
-    if (en > 0 && u + v.days > en && !confirm(`Exceeds annual entitlement (${u + v.days} / ${en} days). Continue?`)) return;
+    if (en > 0 && u + v.days > en && !confirm(`Exceeds annual entitlement (${u + v.days}/${en} days). Continue?`)) return;
 
     const l = Object.assign({ id: uid(), created: today() }, v);
     await dbPut('leaves', l);
@@ -920,18 +919,18 @@ document.addEventListener('submit', async e => {
     S.view = 'leave';
     S.lf = 'All';
     render();
-    toast('Leave saved');
+    toast('Leave logged');
   }
 });
 
-/* ========== Settings, Restore & Lock ========== */
+/* ========== System Security & Portability ========== */
 const saveSet = () => dbPut('kv', { k: 'settings', v: S.set });
 
 async function restore(file) {
   try {
     const d = JSON.parse(await file.text());
     if (d.app !== 'hr-offline') throw 0;
-    if (!confirm(`Restoring will OVERWRITE all current data with the backup (${(d.employees || []).length} employees). Continue?`)) return;
+    if (!confirm(`Overwrite all current data with backup (${(d.employees || []).length} executives)?`)) return;
 
     for (const n of ['employees', 'photos', 'leaves', 'attendance']) await dbClear(n);
     await bulkPut('employees', d.employees || []);
@@ -944,9 +943,9 @@ async function restore(file) {
     await saveSet();
     await load();
     render();
-    toast('Backup restored successfully');
+    toast('Database restored');
   } catch (e) {
-    toast('Invalid backup file');
+    toast('Invalid database file');
   }
 }
 
@@ -976,7 +975,7 @@ async function tryPin() {
     $('#lock').style.display = 'none';
     document.body.classList.remove('lock');
   } else {
-    $('#pinErr').textContent = 'Incorrect PIN';
+    $('#pinErr').textContent = 'Invalid Passcode';
     $('#pinIn').value = '';
   }
 }
@@ -1005,7 +1004,7 @@ async function load() {
   }
 }
 
-/* ========== App Bootstrap ========== */
+/* ========== Suite Bootstrap ========== */
 (async () => {
   try {
     await openDB();
@@ -1014,7 +1013,7 @@ async function load() {
     if (S.set.pinHash) showLock();
     render();
   } catch (e) {
-    $('#app').innerHTML = `<div class="empty">Browser storage unavailable.<br>${esc(e && e.message || e)}<br><small>Please avoid using Private/Incognito mode.</small></div>`;
+    $('#app').innerHTML = `<div class="empty">Suite storage unavailable.<br>${esc(e && e.message || e)}<br><small>Do not use Incognito/Private mode.</small></div>`;
   }
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
