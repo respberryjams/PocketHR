@@ -3,30 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080c14">
+  <meta name="theme-color" content="#090a0f">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="HR Executive">
+  <meta name="apple-mobile-web-app-title" content="PocketHR">
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="icon" href="icon-192.png">
-  
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  
-  <title>HR Executive</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>PocketHR</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div class="in">
       <div class="brand">
-        <img src="icon-192.png" class="brand-logo" alt="HR Executive Logo">
-        <div>
-          <h1 id="ttl">HR Executive</h1>
-          <span class="sub-ttl" id="subTtl">Executive Workforce Suite</span>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <defs>
+              <linearGradient id="phrGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ff6b2b"/>
+                <stop offset="55%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#eab308"/>
+              </linearGradient>
+            </defs>
+            <rect width="36" height="36" rx="10" fill="#131722" stroke="rgba(255,255,255,0.1)"/>
+            <circle cx="13" cy="11.5" r="2" fill="#ff6b2b"/>
+            <circle cx="18" cy="10" r="2.3" fill="#f59e0b"/>
+            <circle cx="23" cy="11.5" r="2" fill="#eab308"/>
+            <path d="M9.5 16.5L18 19.5L26.5 16.5V23.5C26.5 26 22.5 28.5 18 30C13.5 28.5 9.5 26 9.5 23.5V16.5Z" stroke="url(#phrGrad)" stroke-width="2.1" stroke-linejoin="round"/>
+            <path d="M13 24.5L16.5 21.5L19 23.5L23.5 19.5" stroke="url(#phrGrad)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-txt">
+          <div class="brand-name" id="brandMain">Pocket<span>HR</span></div>
+          <div class="brand-sub" id="ttl">Dashboard</div>
         </div>
       </div>
       <div id="act"></div>
@@ -39,14 +53,13 @@
   <div id="modal"></div>
   <div id="toast"></div>
 
-  <!-- Luxury Security Lock Screen -->
   <div id="lock">
     <div class="lock-box">
-      <img src="icon-512.png" class="lock-emblem" alt="Suite Emblem">
-      <h2 class="serif">HR EXECUTIVE</h2>
-      <p class="lock-subtitle">Enter your private security passcode</p>
+      <img src="icon-192.png" class="lock-emblem" alt="PocketHR">
+      <h2>Pocket<span>HR</span></h2>
+      <p class="lock-subtitle">Enter your passcode to unlock</p>
       <input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••">
-      <button class="btn gold-btn" id="pinBtn">Unlock Suite</button>
+      <button class="btn primary-btn" id="pinBtn">Unlock</button>
       <small id="pinErr"></small>
     </div>
   </div>
