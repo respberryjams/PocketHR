@@ -67,7 +67,7 @@ function toast(m) {
 let db;
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('hr_offline', 2);
+    const r = indexedDB.open('hr_offline', 5); // bumped so missing stores get created on existing browsers
     r.onupgradeneeded = () => {
       const d = r.result;
       ['employees', 'photos', 'leaves', 'attendance', 'claims', 'ot', 'letters'].forEach(n => {
