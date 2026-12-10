@@ -1,7 +1,7 @@
 {
   "name": "PocketHR",
   "short_name": "PocketHR",
-  "description": "Offline HR Management App: Employees, Leaves & Attendance",
+  "description": "Offline HR Suite: Employees, Payroll, Claims, Leaves & Letters",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

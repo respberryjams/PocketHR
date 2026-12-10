@@ -1,4 +1,4 @@
-/* PocketHR — Ultra-Clean Obsidian & Warm Amber/Gold Executive Design */
+/* PocketHR v3.0 — Ultra-Clean Obsidian & Warm Amber/Gold Executive Design */
 :root {
   --bg: #090b10;
   --surface: #11141d;
@@ -63,7 +63,7 @@ body.lock {
   overflow: hidden;
 }
 
-/* Top Navigation Bar — Sleek & Compact */
+/* Top Navigation Bar */
 header.top {
   position: fixed;
   top: 0;
@@ -179,9 +179,9 @@ nav.tabs button {
   flex: 1;
   background: none;
   border: 0;
-  padding: 9px 4px 7px;
+  padding: 9px 2px 7px;
   color: var(--mu);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   display: flex;
   flex-direction: column;
@@ -213,8 +213,8 @@ nav.tabs button.on::after {
 }
 
 svg.ic {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.85;
@@ -222,7 +222,7 @@ svg.ic {
   stroke-linejoin: round;
 }
 
-/* Header Action Circle Button */
+/* Header Action Button */
 .ib {
   background: var(--accent-grad);
   border: 0;
@@ -342,6 +342,41 @@ h3 {
   -webkit-text-fill-color: transparent;
 }
 
+/* Quick Action Bento Strip */
+.qstrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.qbtn {
+  background: var(--surface);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-sm);
+  padding: 11px 8px;
+  color: var(--tx);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.qbtn:active {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+}
+
+.qbtn svg.ic {
+  color: var(--accent);
+}
+
 /* Employee List Rows */
 .row {
   display: flex;
@@ -410,6 +445,7 @@ h3 {
 .bdg.ok { background: rgba(16, 185, 129, 0.14); color: #34d399; }
 .bdg.dn { background: rgba(239, 68, 68, 0.14); color: #f87171; }
 .bdg.wn { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+.bdg.ac { background: var(--accent-soft); color: var(--accent); }
 
 @media (prefers-color-scheme: light) {
   .bdg.ok { background: #dcfce7; color: #166534; }
@@ -454,6 +490,12 @@ label {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.g3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
 }
 
 /* Buttons */
@@ -611,6 +653,7 @@ label {
   font-size: 13.5px;
   color: var(--tx);
   word-break: break-word;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Photo Uploader */
@@ -750,6 +793,132 @@ label {
   font-size: 13px;
 }
 
+/* Visual Calendar Grid (Module 5) */
+.cal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+
+.cal-dow {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mu);
+  padding: 4px 0;
+}
+
+.cal-cell {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.15s ease;
+}
+
+.cal-cell.empty {
+  background: transparent;
+  cursor: default;
+  padding: 0;
+  border: 0;
+}
+
+.cal-cell.today {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cal-cell.sel {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  margin-top: 3px;
+  height: 5px;
+}
+
+.cal-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  display: block;
+}
+
+.dot-ph { background: #ef4444; }
+.dot-lv { background: #10b981; }
+
+/* Receipt Thumbnail */
+.rcpt-img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--bd);
+  margin-top: 8px;
+}
+
+/* Document / Payslip / Letter Preview Box */
+.doc-paper {
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 12px;
+  padding: 22px 20px;
+  font-size: 13px;
+  line-height: 1.55;
+  border: 1px solid var(--bd-strong);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+.doc-paper h1, .doc-paper h2, .doc-paper h3 {
+  color: #0f172a;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.doc-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 12.5px;
+}
+
+.doc-tbl th, .doc-tbl td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.doc-tbl th {
+  background: #f8fafc;
+  font-weight: 700;
+  color: #334155;
+}
+
+.doc-tbl td.r, .doc-tbl th.r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Toast Notification */
 #toast {
   position: fixed;
@@ -838,4 +1007,33 @@ label {
 
 .mt {
   margin-top: 10px;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printArea, #printArea * {
+    visibility: visible;
+  }
+  #printArea {
+    display: block !important;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff;
+    color: #000;
+    padding: 16px;
+    z-index: 9999;
+  }
+  .doc-paper {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
 }
