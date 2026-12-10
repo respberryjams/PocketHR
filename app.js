@@ -1262,9 +1262,10 @@ function letterEditor({ empId = '', tplKey = 'offer', existing = null } = {}) {
   });
 }
 
-function buildLetterPaperHTML(lt) {
+function buildLetterPaperHTML(lt, editable = false) {
   const co = S.set.company || 'PocketHR Organization';
   const addr = S.set.companyAddr || '';
+  const ed = (f) => editable ? ` contenteditable="true" data-f="${f}"` : '';
   return `
     <div class="doc-paper">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
@@ -1273,38 +1274,70 @@ function buildLetterPaperHTML(lt) {
           ${addr ? `<div class="doc-sub">${esc(addr)}</div>` : ''}
         </div>
         <div style="text-align:right;font-size:11.5px;color:#475569">
-          <b>Ref:</b> ${esc(lt.ref)}<br>
+          <b>Ref:</b> <span${ed('ref')}>${esc(lt.ref)}</span><br>
           <b>Date:</b> ${fmtLongD(lt.date)}
         </div>
       </div>
       <hr>
       <div style="margin-bottom:14px;font-size:12.5px">
-        <b>${esc(lt.recipientName)}</b>
-        ${lt.recipientAddr ? `<div style="white-space:pre-line;color:#475569">${esc(lt.recipientAddr)}</div>` : ''}
+        <b${ed('recipientName')}>${esc(lt.recipientName)}</b>
+        <div style="white-space:pre-line;color:#475569"${ed('recipientAddr')}>${esc(lt.recipientAddr || '')}</div>
       </div>
-      <div style="font-weight:800;font-size:13.5px;margin-bottom:12px;text-decoration:underline">${esc(lt.subject)}</div>
-      <div style="white-space:pre-line;font-size:12.8px;line-height:1.68;color:#1e293b">${esc(lt.body)}</div>
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:12px;text-decoration:underline"${ed('subject')}>${esc(lt.subject)}</div>
+      <div style="white-space:pre-line;font-size:12.8px;line-height:1.68;color:#1e293b"${ed('body')}>${esc(lt.body)}</div>
       <div style="margin-top:28px;font-size:12.5px">
         Yours faithfully,<br><br><br>
         <b>____________________________</b><br>
-        <b>${esc(lt.signatoryName || 'Human Resources')}</b><br>
-        <span style="color:#64748b">${esc(lt.signatoryTitle || co)}</span>
+        <b${ed('signatoryName')}>${esc(lt.signatoryName || 'Human Resources')}</b><br>
+        <span style="color:#64748b"${ed('signatoryTitle')}>${esc(lt.signatoryTitle || co)}</span>
       </div>
     </div>
   `;
 }
 
 function renderLetterPreview(lt, canEdit = true) {
-  const paper = buildLetterPaperHTML(lt);
+  const paper = buildLetterPaperHTML(lt, true);
   openModal(`
     ${mh('Official Letter Preview')}
-    ${paper}
+    <div class="ltr-hint">✏️ Tap mana-mana teks dalam surat untuk edit terus, kemudian tekan Save Changes.</div>
+    <div id="ltrPaperWrap">${paper}</div>
     <div class="btns mt">
-      ${canEdit && lt.id ? `<button class="btn ghost" data-a="letterEdit" data-id="${lt.id}">✏️ Edit Letter</button>` : ''}
+      ${canEdit && lt.id ? `<button class="btn ghost" data-a="letterEdit" data-id="${lt.id}">✏️ Full Editor</button>` : ''}
+      <button class="btn ghost" id="saveInlineBtn">💾 Save Changes</button>
       <button class="btn" id="printLtrBtn">🖨 Save PDF / Print</button>
     </div>
   `, sh => {
-    sh.querySelector('#printLtrBtn').onclick = () => triggerPrint(paper);
+    const paperEl = sh.querySelector('#ltrPaperWrap .doc-paper');
+    const readField = (k) => {
+      const n = paperEl.querySelector(`[data-f="${k}"]`);
+      if (!n) return '';
+      return k === 'body' || k === 'recipientAddr' ? n.innerText.replace(/\n+$/, '') : n.textContent.trim();
+    };
+    sh.querySelector('#saveInlineBtn').onclick = async () => {
+      const merged = Object.assign({}, lt, {
+        id: lt.id || uid(),
+        ref: readField('ref'),
+        recipientName: readField('recipientName'),
+        recipientAddr: readField('recipientAddr'),
+        subject: readField('subject'),
+        body: readField('body'),
+        signatoryName: readField('signatoryName'),
+        signatoryTitle: readField('signatoryTitle'),
+        updatedAt: new Date().toISOString()
+      });
+      await dbPut('letters', merged);
+      const idx = S.letters.findIndex(x => x.id === merged.id);
+      if (idx >= 0) S.letters[idx] = merged; else S.letters.push(merged);
+      closeModal();
+      S.view = 'docs';
+      render();
+      toast('Letter saved!');
+    };
+    sh.querySelector('#printLtrBtn').onclick = () => {
+      const clone = paperEl.cloneNode(true);
+      clone.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+      triggerPrint(clone.outerHTML);
+    };
   });
 }
 

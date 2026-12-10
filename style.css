@@ -480,3 +480,24 @@ label { display: block; font-size: 12.5px; font-weight: 500; color: var(--tx-2);
 #lock input { text-align: center; font-size: 24px; letter-spacing: 8px; background: var(--surface); border: 1px solid var(--bd-strong); border-radius: 12px; font-weight: 700; }
 #pinErr { color: var(--dn); font-size: 12.5px; min-height: 18px; }
 .mt { margin-top: 10px; }
+
+/* ===== PocketHR ceria v2 ===== */
+:root{--ph-orange:#ff6b2b;--ph-amber:#f59e0b;--ph-yellow:#eab308}
+body{background:radial-gradient(1000px 500px at 0% -10%,rgba(255,107,43,.18),transparent 60%),radial-gradient(800px 450px at 110% 5%,rgba(234,179,8,.12),transparent 55%),#0b0d14}
+.top{background:linear-gradient(135deg,rgba(255,107,43,.16),rgba(234,179,8,.06)),#111521;border-bottom:1px solid rgba(255,255,255,.06)}
+.brand-name span{background:linear-gradient(90deg,var(--ph-orange),var(--ph-yellow));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand-sub{color:#ffb36b;letter-spacing:.04em}
+.primary-btn,.btn:not(.ghost):not(.s){background:linear-gradient(135deg,var(--ph-orange),var(--ph-yellow))!important;color:#fff!important;border:0!important;border-radius:14px;font-weight:700;box-shadow:0 8px 22px -8px rgba(255,107,43,.6)}
+.tabs{background:rgba(17,21,33,.92)!important;backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.06)}
+.lock-box{border:1px solid rgba(255,255,255,.08);box-shadow:0 30px 80px -20px rgba(255,107,43,.35);border-radius:22px}
+.lock-box h2 span{color:var(--ph-amber)}
+#toast{border-radius:14px}
+button{transition:transform .15s ease,filter .15s ease}
+button:hover{filter:brightness(1.08)}
+button:active{transform:scale(.97)}
+.ltr-hint{background:rgba(234,179,8,.12);border:1px dashed rgba(234,179,8,.5);color:#fde68a;border-radius:12px;padding:8px 12px;font-size:12.5px;margin:0 0 10px}
+.doc-paper [contenteditable="true"]{outline:1px dashed transparent;outline-offset:3px;border-radius:4px;transition:outline-color .15s,background .15s;cursor:text}
+.doc-paper [contenteditable="true"]:hover{outline-color:rgba(245,158,11,.6);background:rgba(254,243,199,.5)}
+.doc-paper [contenteditable="true"]:focus{outline:2px solid var(--ph-orange);background:rgba(254,243,199,.7)}
+.stat{transition:transform .2s ease,border-color .2s ease}
+.stat:hover{transform:translateY(-2px);border-color:rgba(255,107,43,.5)}
