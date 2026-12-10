@@ -1,13 +1,13 @@
 {
-  "name": "HR Offline",
-  "short_name": "HR Offline",
-  "description": "Offline HR Management App: Employees, Leave & Attendance",
+  "name": "PocketHr",
+  "short_name": "PocketHR",
+  "description": "Executive Offline HR Management Suite: Employees, Leaves & Attendance",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0f766e",
-  "theme_color": "#0f766e",
+  "background_color": "#080c14",
+  "theme_color": "#080c14",
   "lang": "en",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
