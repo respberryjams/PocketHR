@@ -3,21 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#080c14">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="HR Offline">
+  <meta name="apple-mobile-web-app-title" content="HR Executive">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="icon-192.png">
-  <title>HR Offline</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <title>HR Executive</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div class="in">
-      <h1 id="ttl">HR Offline</h1>
+      <div class="brand">
+        <img src="icon-192.png" class="brand-logo" alt="HR Executive Logo">
+        <div>
+          <h1 id="ttl">HR Executive</h1>
+          <span class="sub-ttl" id="subTtl">Executive Workforce Suite</span>
+        </div>
+      </div>
       <div id="act"></div>
     </div>
   </header>
@@ -28,13 +39,14 @@
   <div id="modal"></div>
   <div id="toast"></div>
 
+  <!-- Luxury Security Lock Screen -->
   <div id="lock">
     <div class="lock-box">
-      <div class="lock-icon">🔒</div>
-      <h2>HR Offline</h2>
-      <p>Enter your security PIN to unlock</p>
+      <img src="icon-512.png" class="lock-emblem" alt="Suite Emblem">
+      <h2 class="serif">HR EXECUTIVE</h2>
+      <p class="lock-subtitle">Enter your private security passcode</p>
       <input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••">
-      <button class="btn lock-btn" id="pinBtn">Unlock</button>
+      <button class="btn gold-btn" id="pinBtn">Unlock Suite</button>
       <small id="pinErr"></small>
     </div>
   </div>
