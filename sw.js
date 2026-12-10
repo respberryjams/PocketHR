@@ -1,4 +1,4 @@
-const CACHE = 'hr-offline-v2';
+const CACHE = 'hr-executive-v3';
 const ASSETS = [
   './',
   './index.html',
