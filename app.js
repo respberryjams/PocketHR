@@ -14,7 +14,12 @@ const today = () => iso(new Date());
 const fmtD = s => {
   if (!s) return '-';
   const p = s.split('-');
-  return `${p[2]}/${p[1]}/${p[0]}`;
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s;
+};
+const fmtLongD = s => {
+  if (!s) return '-';
+  const d = new Date(s + 'T00:00');
+  return d.toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 const money = n => 'RM ' + Number(n || 0).toLocaleString('en-MY', {
   minimumFractionDigits: 2,
@@ -41,10 +46,11 @@ const ICONS = {
   users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7"/><path d="M16 4a4 4 0 010 8M22 21c0-3-2-5.5-5-6.5"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  pay: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4M15 15h3"/>',
+  wallet: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M16 12h2M2 10h20"/>',
   doc: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>'
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
 
@@ -57,14 +63,14 @@ function toast(m) {
   toastT = setTimeout(() => t.style.display = 'none', 2200);
 }
 
-/* ========== IndexedDB (Upgraded to v2 with claims, overtime, assets) ========== */
+/* ========== IndexedDB (Upgraded v2 with claims, ot, letters) ========== */
 let db;
 function openDB() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('hr_offline', 2);
     r.onupgradeneeded = () => {
       const d = r.result;
-      ['employees', 'photos', 'leaves', 'attendance', 'claims', 'overtime', 'assets'].forEach(n => {
+      ['employees', 'photos', 'leaves', 'attendance', 'claims', 'ot', 'letters'].forEach(n => {
         if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' });
       });
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv', { keyPath: 'k' });
@@ -101,7 +107,7 @@ function bulkDel(n, keys) {
   });
 }
 
-/* ========== Data & Constants ========== */
+/* ========== Constants & Malaysia Public Holidays ========== */
 const LT = {
   AL: 'Annual Leave',
   MC: 'Medical Leave (MC)',
@@ -110,12 +116,6 @@ const LT = {
   EL: 'Emergency Leave',
   UL: 'Unpaid Leave',
   OT: 'Other Leave'
-};
-const CLAIM_CATS = ['Medical', 'Travel / Mileage', 'Meal / Entertainment', 'Office Supplies', 'Training', 'Other'];
-const OT_RATES = {
-  '1.5': 'Normal Workday (1.5×)',
-  '2.0': 'Rest Day (2.0×)',
-  '3.0': 'Public Holiday (3.0×)'
 };
 const TYPES = ['Permanent', 'Contract', 'Probation', 'Part-Time', 'Intern'];
 const STATUSES = ['Active', 'Long Leave', 'Resigned'];
@@ -132,26 +132,33 @@ const REST = {
   '0': 'Sunday only',
   '5,6': 'Friday & Saturday'
 };
+const CLAIM_CATS = ['Medical / Clinic', 'Mileage / Fuel', 'Toll & Parking', 'Meal Allowance', 'Office Supplies', 'Other'];
+const OT_RATES = {
+  '1.5': 'Normal Workday (1.5x)',
+  '2.0': 'Rest Day (2.0x)',
+  '3.0': 'Public Holiday (3.0x)'
+};
 
-// Malaysia Public Holidays (2026 & 2027 Key National Holidays)
 const MY_HOLIDAYS = {
-  '2026-01-01': "New Year's Day",
+  '2026-01-01': 'New Year Day',
   '2026-02-01': 'Federal Territory Day / Thaipusam',
   '2026-02-17': 'Chinese New Year',
   '2026-02-18': 'Chinese New Year (Day 2)',
+  '2026-03-07': 'Nuzul Al-Quran',
   '2026-03-20': 'Hari Raya Aidilfitri',
   '2026-03-21': 'Hari Raya Aidilfitri (Day 2)',
   '2026-05-01': 'Labour Day',
   '2026-05-27': 'Hari Raya Haji',
   '2026-05-31': 'Wesak Day',
-  '2026-06-01': "Agong's Birthday",
-  '2026-06-16': 'Awal Muharram',
+  '2026-06-01': 'Agong Birthday',
+  '2026-06-17': 'Awal Muharram',
   '2026-08-25': 'Maulidur Rasul',
   '2026-08-31': 'Merdeka Day',
   '2026-09-16': 'Malaysia Day',
   '2026-11-08': 'Deepavali',
+  '2026-12-11': 'Sultan of Selangor Birthday',
   '2026-12-25': 'Christmas Day',
-  '2027-01-01': "New Year's Day",
+  '2027-01-01': 'New Year Day',
   '2027-02-06': 'Chinese New Year',
   '2027-02-07': 'Chinese New Year (Day 2)',
   '2027-03-10': 'Hari Raya Aidilfitri',
@@ -165,11 +172,12 @@ const MY_HOLIDAYS = {
 
 const DEF = {
   company: '',
+  companyAddr: '',
   departments: ['Administration', 'Finance', 'Operations', 'Human Resources', 'Sales', 'IT'],
   ent: { AL: 14, MC: 14, ML: 98, PT: 7, EL: 3, UL: 0, OT: 0 },
   rest: '6,0',
-  epfEmpRate: 11,
-  epfErRate: 13,
+  epfEmp: 11,
+  epfEr: 13,
   pinHash: ''
 };
 
@@ -188,18 +196,19 @@ const S = {
   leaves: [],
   claims: [],
   ot: [],
-  assets: [],
+  letters: [],
   set: JSON.parse(JSON.stringify(DEF)),
   view: 'dash',
   q: '',
   fl: { dept: '', status: 'Active' },
   lf: 'All',
-  lvTab: 'list',
-  calYM: today().slice(0, 7),
-  calSel: today(),
+  leaveTab: 'list', // 'list' | 'cal'
+  calMonth: today().slice(0, 7),
+  finTab: 'payslip', // 'payslip' | 'claims' | 'ot'
+  payMonth: today().slice(0, 7),
   attDate: today(),
   attMap: {},
-  payTab: 'payslip'
+  hideMoney: false
 };
 
 const F_PERSONAL = [
@@ -229,6 +238,7 @@ const F_JOB = [
 ];
 const F_PAY = [
   ['salary', 'Basic Salary (RM)', 'number'],
+  ['allowance', 'Fixed Allowance (RM)', 'number'],
   ['bank', 'Bank Name', 'text'],
   ['bankAcc', 'Bank Account No.', 'text'],
   ['epf', 'EPF (KWSP) No.', 'text'],
@@ -240,10 +250,13 @@ const F_EMG = [
   ['emRel', 'Relationship', 'text'],
   ['emPhone', 'Emergency Contact No.', 'tel']
 ];
+const F_ASSET = [
+  ['assets', 'Company Assets Assigned (e.g. Laptop, Access Card, Keys)', 'area']
+];
 const F_NOTE = [
   ['notes', 'Notes', 'area']
 ];
-const ALLF = [].concat(F_PERSONAL, F_JOB, F_PAY, F_EMG, F_NOTE);
+const ALLF = [].concat(F_PERSONAL, F_JOB, F_PAY, F_EMG, F_ASSET, F_NOTE);
 
 const opts = (list, v) => list.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('');
 function fld(d, val) {
@@ -259,9 +272,9 @@ function fld(d, val) {
 }
 const fv = (d, v) => d[2] === 'date'
   ? (d[0] === 'dob' ? `${fmtD(v)} (${ageOf(v)} yrs)` : fmtD(v))
-  : d[0] === 'salary' ? money(v) : esc(v);
+  : (d[0] === 'salary' || d[0] === 'allowance') ? money(v) : esc(v);
 
-/* ========== Modal ========== */
+/* ========== Modal & Print ========== */
 function openModal(html, cb) {
   const m = $('#modal');
   m.innerHTML = `<div class="sheet">${html}</div>`;
@@ -276,7 +289,12 @@ function closeModal() {
 }
 const mh = t => `<div class="mh"><h2>${t}</h2><button type="button" class="x" data-a="close">✕</button></div>`;
 
-/* ========== Photo / Receipt Compression ========== */
+function triggerPrint(htmlContent) {
+  $('#printArea').innerHTML = htmlContent;
+  setTimeout(() => window.print(), 120);
+}
+
+/* ========== Photo Compression ========== */
 async function compressImage(file, size = 320, q = 0.72) {
   const url = URL.createObjectURL(file);
   try {
@@ -300,30 +318,6 @@ async function compressImage(file, size = 320, q = 0.72) {
   }
 }
 
-async function compressReceipt(file, maxW = 800, q = 0.72) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((res, rej) => {
-      const i = new Image();
-      i.onload = () => res(i);
-      i.onerror = rej;
-      i.src = url;
-    });
-    const ratio = Math.min(1, maxW / Math.max(img.width, img.height));
-    const w = Math.round(img.width * ratio), h = Math.round(img.height * ratio);
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const x = c.getContext('2d');
-    x.fillStyle = '#fff';
-    x.fillRect(0, 0, w, h);
-    x.drawImage(img, 0, 0, w, h);
-    return c.toDataURL('image/jpeg', q);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
 function av(e, s = 42) {
   const p = S.photos[e.id];
   const st = `width:${s}px;height:${s}px;font-size:${Math.round(s / 2.6)}px`;
@@ -333,35 +327,14 @@ function av(e, s = 42) {
 }
 
 let formPhoto = null;
-let formReceipt = null;
-
+let claimReceipt = null;
 function phBox(name) {
   return formPhoto
     ? `<img class="av" style="width:88px;height:88px" src="${formPhoto}" alt="">`
     : `<div class="av" style="width:88px;height:88px;font-size:32px;background:${col(name || '?')}">${esc(initials(name || '?'))}</div>`;
 }
 
-/* ========== Malaysia Statutory Payroll Calculator (Module 1) ========== */
-function calcMalaysiaStatutory(gross) {
-  const g = Math.max(0, Number(gross) || 0);
-  if (g <= 0) return { epfEmp: 0, epfEr: 0, socsoEmp: 0, socsoEr: 0, eisEmp: 0, eisEr: 0 };
-
-  const epfEmpRate = (Number(S.set.epfEmpRate) || 11) / 100;
-  const epfErRate = g <= 5000 ? 0.13 : ((Number(S.set.epfErRate) || 12) / 100);
-  const epfEmp = Math.ceil(g * epfEmpRate);
-  const epfEr = Math.ceil(g * epfErRate);
-
-  // PERKESO (SOCSO) Category 1 & EIS (SIP) — Capped at RM6,000 insured wage ceiling
-  const capped = Math.min(g, 6000);
-  const socsoEmp = Number((capped * 0.005).toFixed(2));
-  const socsoEr = Number((capped * 0.0175).toFixed(2));
-  const eisEmp = Number((capped * 0.002).toFixed(2));
-  const eisEr = Number((capped * 0.002).toFixed(2));
-
-  return { epfEmp, epfEr, socsoEmp, socsoEr, eisEmp, eisEr };
-}
-
-/* ========== Leave Helpers ========== */
+/* ========== Leave & Statutory Helpers ========== */
 function calcDays(a, b) {
   if (!a || !b || b < a) return 0;
   const rest = S.set.rest.split(',').map(Number);
@@ -390,71 +363,252 @@ function nextNo() {
   return 'EMP' + String(m + 1).padStart(3, '0');
 }
 
-/* ========== Views ========== */
+function calcPayroll(emp, ym) {
+  const basic = Number(emp.salary || 0);
+  const allow = Number(emp.allowance || 0);
+  const hourly = basic > 0 ? (basic / 26 / 8) : 0;
+
+  const empOT = S.ot.filter(o => o.empId === emp.id && o.status === 'Approved' && (o.date || '').startsWith(ym));
+  const otPay = empOT.reduce((sum, o) => sum + (Number(o.hours || 0) * hourly * Number(o.rate || 1.5)), 0);
+
+  const empClaims = S.claims.filter(c => c.empId === emp.id && c.status === 'Approved' && (c.date || '').startsWith(ym));
+  const claimPay = empClaims.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+
+  const grossStatutory = basic + allow + otPay;
+  const epfEmpRate = Number(S.set.epfEmp ?? 11) / 100;
+  const epfErRate = Number(S.set.epfEr ?? 13) / 100;
+
+  const epfEmp = Math.ceil(grossStatutory * epfEmpRate);
+  const epfEr = Math.ceil(grossStatutory * epfErRate);
+  // Standard Malaysia SOCSO & EIS approximate brackets
+  const socsoEmp = grossStatutory > 0 ? Math.min(29.75, Math.round(grossStatutory * 0.005 * 20) / 20) : 0;
+  const socsoEr = grossStatutory > 0 ? Math.min(104.15, Math.round(grossStatutory * 0.0175 * 20) / 20) : 0;
+  const eisEmp = grossStatutory > 0 ? Math.min(11.90, Math.round(grossStatutory * 0.002 * 20) / 20) : 0;
+  const eisEr = eisEmp;
+
+  const totalDed = epfEmp + socsoEmp + eisEmp;
+  const netPay = grossStatutory + claimPay - totalDed;
+
+  return {
+    basic, allow, otPay, claimPay, grossStatutory,
+    epfEmp, epfEr, socsoEmp, socsoEr, eisEmp, eisEr,
+    totalDed, netPay
+  };
+}
+
+/* ========== VIEW 1: COMMAND CENTER (HOME) ========== */
 async function vDash() {
   const act = S.emp.filter(e => e.status === 'Active');
   const t = today(), ym = t.slice(0, 7), mm = t.slice(5, 7);
-  const lv = S.leaves.filter(l => l.status === 'Approved' && l.start <= t && l.end >= t);
-  const pend = S.leaves.filter(l => l.status === 'Pending');
+  const lvToday = S.leaves.filter(l => l.status === 'Approved' && l.start <= t && l.end >= t);
+  const pendLeaves = S.leaves.filter(l => l.status === 'Pending');
   const pendClaims = S.claims.filter(c => c.status === 'Pending');
-  const nw = S.emp.filter(e => (e.joinDate || '').startsWith(ym));
-  const bd = act.filter(e => e.dob && e.dob.slice(5, 7) === mm).sort((a, b) => a.dob.slice(8) - b.dob.slice(8));
-  const exp = act.filter(e => e.contractEnd && daysTo(e.contractEnd) <= 60).sort((a, b) => a.contractEnd.localeCompare(b.contractEnd));
-  const prob = act.filter(e => e.type === 'Probation' && e.confirmDate && daysTo(e.confirmDate) <= 30).sort((a, b) => a.confirmDate.localeCompare(b.confirmDate));
+  const pendOT = S.ot.filter(o => o.status === 'Pending');
 
-  const dc = {};
+  // Today attendance count
+  const attToday = await rq(store('attendance').getAll(IDBKeyRange.bound(t + '|', t + '|\uffff')));
+  const presentToday = attToday.filter(r => r.status === 'H' || r.status === 'L' || r.status === 'O').length;
+  const attPct = act.length ? Math.round((presentToday / act.length) * 100) : 0;
+
+  // Greeting
+  const hr = new Date().getHours();
+  const greet = hr < 12 ? 'Good Morning' : hr < 18 ? 'Good Afternoon' : 'Good Evening';
+  const dateLabel = new Date().toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  const holToday = MY_HOLIDAYS[t];
+
+  // Upcoming 7-day strip
+  const weekDays = [];
+  const d0 = new Date(t + 'T00:00');
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(d0);
+    dt.setDate(d0.getDate() + i);
+    const ds = iso(dt);
+    const hasHol = !!MY_HOLIDAYS[ds];
+    const hasBd = act.some(e => e.dob && e.dob.slice(5) === ds.slice(5));
+    const hasLv = S.leaves.some(l => l.status === 'Approved' && l.start <= ds && l.end >= ds);
+    weekDays.push({ ds, day: dayNames[dt.getDay()], num: dt.getDate(), isToday: i === 0, hasHol, hasBd, hasLv });
+  }
+
+  // Last 7 days attendance chart
+  const chart7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(d0);
+    dt.setDate(d0.getDate() - i);
+    const ds = iso(dt);
+    const recs = await rq(store('attendance').getAll(IDBKeyRange.bound(ds + '|', ds + '|\uffff')));
+    const cnt = recs.filter(r => r.status === 'H' || r.status === 'L' || r.status === 'O').length;
+    const pct = act.length ? Math.min(100, Math.round((cnt / act.length) * 100)) : 0;
+    chart7.push({ lbl: dayNames[dt.getDay()].slice(0, 2), cnt, pct });
+  }
+
+  // Monthly Payroll & Claims estimate
+  let totalNet = 0, totalClaimsMonth = 0;
   act.forEach(e => {
-    const k = e.department || 'Unassigned';
-    dc[k] = (dc[k] || 0) + 1;
+    const p = calcPayroll(e, ym);
+    totalNet += p.netPay;
+    totalClaimsMonth += p.claimPay + p.otPay;
   });
+
+  // Expiring contracts / probation
+  const exp = act.filter(e => e.contractEnd && daysTo(e.contractEnd) >= 0 && daysTo(e.contractEnd) <= 30);
+  const prob = act.filter(e => e.type === 'Probation' && e.confirmDate && daysTo(e.confirmDate) >= 0 && daysTo(e.confirmDate) <= 30);
+  const bd = act.filter(e => e.dob && e.dob.slice(5, 7) === mm).sort((a, b) => a.dob.slice(8) - b.dob.slice(8));
+
+  // Department breakdown
+  const dc = {};
+  act.forEach(e => { const k = e.department || 'Unassigned'; dc[k] = (dc[k] || 0) + 1; });
   const mx = Math.max(1, ...Object.values(dc));
-  const male = act.filter(e => e.gender === 'Male').length;
-  const fem = act.filter(e => e.gender === 'Female').length;
-  const lst = (arr, f) => arr.length ? arr.map(f).join('') : '<div class="hint">None</div>';
+
+  // Action Required Items
+  const inboxItems = [];
+  pendLeaves.slice(0, 3).forEach(l => {
+    inboxItems.push(`
+      <div class="inbox-item">
+        <div style="min-width:0">
+          <div style="font-weight:600;font-size:13px">${esc(empName(l.empId))} · <span style="color:var(--accent)">${esc(l.type)}</span></div>
+          <div class="hint">${fmtD(l.start)} (${l.days}d)</div>
+        </div>
+        <div style="display:flex;gap:5px">
+          <button class="btn xs ok" data-a="lvSet" data-id="${l.id}" data-v="Approved">✓</button>
+          <button class="btn xs dn" data-a="lvSet" data-id="${l.id}" data-v="Rejected">✕</button>
+        </div>
+      </div>
+    `);
+  });
+  pendClaims.slice(0, 2).forEach(c => {
+    inboxItems.push(`
+      <div class="inbox-item">
+        <div style="min-width:0">
+          <div style="font-weight:600;font-size:13px">${esc(empName(c.empId))} · <span style="color:var(--wn)">Claim</span></div>
+          <div class="hint">${esc(c.category)} · ${money(c.amount)}</div>
+        </div>
+        <div style="display:flex;gap:5px">
+          <button class="btn xs ok" data-a="clSet" data-id="${c.id}" data-v="Approved">✓</button>
+          <button class="btn xs dn" data-a="clSet" data-id="${c.id}" data-v="Rejected">✕</button>
+        </div>
+      </div>
+    `);
+  });
+
+  // Next upcoming holiday
+  const nextHolEntry = Object.entries(MY_HOLIDAYS).find(([d]) => d >= t);
 
   return `
+    <div class="pulse-banner">
+      <div class="pulse-top">
+        <div>
+          <div class="pulse-greet">${greet}</div>
+          <div class="pulse-date">${dateLabel}</div>
+        </div>
+        <span class="pulse-badge">${holToday ? '🎉 ' + esc(holToday) : `${presentToday}/${act.length} Present`}</span>
+      </div>
+      <div class="pulse-meter">
+        <div class="pulse-meter-lbl">
+          <span class="hint">Daily Attendance Rate</span>
+          <b>${attPct}%</b>
+        </div>
+        <div class="pulse-track"><div class="pulse-fill" style="width:${attPct}%"></div></div>
+      </div>
+    </div>
+
+    <div class="qa-row">
+      <button class="qa-btn" data-a="empNew"><div class="qa-ic">${ic('plus')}</div>+ Staff</button>
+      <button class="qa-btn" data-a="leaveNew"><div class="qa-ic">${ic('cal')}</div>+ Leave</button>
+      <button class="qa-btn" data-a="claimNew"><div class="qa-ic">${ic('wallet')}</div>+ Claim</button>
+      <button class="qa-btn" data-a="goPayroll"><div class="qa-ic">${ic('wallet')}</div>Payslip</button>
+      <button class="qa-btn" data-a="letterNew"><div class="qa-ic">${ic('doc')}</div>Letter</button>
+    </div>
+
+    <h3>This Week ${nextHolEntry ? `<span style="font-weight:500;text-transform:none;color:var(--accent)">Next Holiday: ${esc(nextHolEntry[1])} (${fmtD(nextHolEntry[0])})</span>` : ''}</h3>
+    <div class="week-strip">
+      ${weekDays.map(w => `
+        <div class="wk-day${w.isToday ? ' today' : ''}${w.hasHol ? ' hol' : ''}">
+          <span>${w.day}</span>
+          <b>${w.num}</b>
+          <div class="wk-dots">
+            ${w.hasHol ? '<span class="wk-dot" style="background:#ef4444" title="Public Holiday"></span>' : ''}
+            ${w.hasBd ? '<span class="wk-dot" style="background:#f59e0b" title="Birthday"></span>' : ''}
+            ${w.hasLv ? '<span class="wk-dot" style="background:#10b981" title="Staff on Leave"></span>' : ''}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    ${inboxItems.length ? `
+      <h3>Action Required <span class="bdg wn">${pendLeaves.length + pendClaims.length + pendOT.length} Pending</span></h3>
+      <div class="inbox-card">${inboxItems.join('')}</div>
+    ` : ''}
+
     <div class="grid2">
-      <div class="stat pr" data-a="tab" data-v="emp">
+      <div class="stat pr" data-a="goEmp">
         <div class="stat-top"><small>Active Staff</small><span class="stat-dot"></span></div>
         <b>${act.length}</b>
       </div>
-      <div class="stat" data-a="tab" data-v="leave">
-        <div class="stat-top"><small>On Leave Today</small><span class="stat-dot"></span></div>
-        <b>${lv.length}</b>
-      </div>
-      <div class="stat" data-a="goLeavePend">
-        <div class="stat-top"><small>Pending Leaves</small><span class="stat-dot" style="${pend.length ? 'background:var(--wn)' : ''}"></span></div>
-        <b>${pend.length}</b>
-      </div>
-      <div class="stat" data-a="goClaimsPend">
-        <div class="stat-top"><small>Pending Claims</small><span class="stat-dot" style="${pendClaims.length ? 'background:var(--accent)' : ''}"></span></div>
-        <b>${pendClaims.length}</b>
+      <div class="stat" data-a="goLeave">
+        <div class="stat-top"><small>On Leave Today</small><span class="stat-dot" style="${lvToday.length ? 'background:var(--wn)' : ''}"></span></div>
+        <b>${lvToday.length}</b>
       </div>
     </div>
 
-    <div class="qstrip">
-      <button class="qbtn" data-a="goPayslip">${ic('pay')}<span>Payslip PDF</span></button>
-      <button class="qbtn" data-a="goLetters">${ic('doc')}<span>HR Letters</span></button>
-      <button class="qbtn" data-a="goCal">${ic('cal')}<span>Holiday Cal</span></button>
+    ${lvToday.length ? `
+      <h3>Who's Away Today</h3>
+      <div class="card">
+        <div class="away-row">
+          ${lvToday.map(l => {
+            const emp = S.emp.find(x => x.id === l.empId) || { name: '?' };
+            return `
+              <div class="away-item">
+                <div class="away-av">${av(emp, 46)}<span class="away-tag">${esc(l.type)}</span></div>
+                <div class="away-name">${esc(emp.name.split(' ')[0])}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : ''}
+
+    <h3>7-Day Attendance Trend</h3>
+    <div class="card">
+      <div class="chart7">
+        ${chart7.map(c => `
+          <div class="c7-col">
+            <div class="c7-bar-wrap"><div class="c7-bar" style="height:${Math.max(8, c.pct)}%"></div></div>
+            <span class="c7-lbl">${c.lbl}</span>
+          </div>
+        `).join('')}
+      </div>
     </div>
 
-    ${lv.length ? `<h3>On Leave Today</h3><div class="card">${lst(lv, l => `<div class="kv"><span>${esc(empName(l.empId))}</span><b>${esc(LT[l.type])} · until ${fmtD(l.end)}</b></div>`)}</div>` : ''}
+    <h3>Est. Monthly Payroll (${ym}) <button class="eye-btn" data-a="toggleMoney">${S.hideMoney ? '👁 Show' : '🙈 Hide'}</button></h3>
+    <div class="card">
+      <div class="fin-row">
+        <div>
+          <div class="hint">Estimated Net Payout</div>
+          <div class="fin-amt">${S.hideMoney ? 'RM ••••••' : money(totalNet)}</div>
+        </div>
+        <button class="btn s ghost" data-a="goPayroll">Open Payroll →</button>
+      </div>
+      <div class="hint mt">Includes ${S.hideMoney ? 'RM •••' : money(totalClaimsMonth)} in approved OT & Claims this month.</div>
+    </div>
+
     <h3>Department Allocation</h3>
     <div class="card">
-      ${Object.keys(dc).length ? Object.keys(dc).sort().map(k => `<div class="dep"><span>${esc(k)}</span><div class="bar"><i style="width:${(dc[k] / mx * 100)}%"></i></div><b>${dc[k]}</b></div>`).join('') + `<div class="hint mt">Male ${male} · Female ${fem} · New Hires This Month: ${nw.length}</div>` : '<div class="hint">No employee data yet</div>'}
+      ${Object.keys(dc).length ? Object.keys(dc).sort().map(k => `<div class="dep"><span>${esc(k)}</span><div class="bar"><i style="width:${(dc[k] / mx * 100)}%"></i></div><b>${dc[k]}</b></div>`).join('') : '<div class="hint">No active staff yet</div>'}
     </div>
-    <h3>Birthdays This Month 🎂</h3>
-    <div class="card">${lst(bd, e => `<div class="kv"><span>${esc(e.name)}</span><b>${e.dob.slice(8)}/${mm}</b></div>`)}</div>
-    <h3>Expiring Contracts (60 Days)</h3>
-    <div class="card">${lst(exp, e => {
-      const d = daysTo(e.contractEnd);
-      return `<div class="kv"><span>${esc(e.name)}</span><b>${fmtD(e.contractEnd)} (${d < 0 ? 'Expired' : d + 'd'})</b></div>`;
-    })}</div>
-    <h3>Probation Ending (30 Days)</h3>
-    <div class="card">${lst(prob, e => `<div class="kv"><span>${esc(e.name)}</span><b>${fmtD(e.confirmDate)}</b></div>`)}</div>
+
+    ${(bd.length || exp.length || prob.length) ? `
+      <h3>Upcoming Milestones & Alerts</h3>
+      <div class="card">
+        ${bd.map(e => `<div class="kv"><span>🎂 Birthday · ${esc(e.name)}</span><b>${e.dob.slice(8)}/${mm}</b></div>`).join('')}
+        ${exp.map(e => `<div class="kv"><span>📄 Contract Ends · ${esc(e.name)}</span><b>${fmtD(e.contractEnd)} (${daysTo(e.contractEnd)}d)</b></div>`).join('')}
+        ${prob.map(e => `<div class="kv"><span>⏳ Probation Ends · ${esc(e.name)}</span><b>${fmtD(e.confirmDate)} (${daysTo(e.confirmDate)}d)</b></div>`).join('')}
+      </div>
+    ` : ''}
   `;
 }
 
+/* ========== VIEW 2: EMPLOYEES ========== */
 async function vEmp() {
   return `
     <div class="srch">
@@ -510,6 +664,7 @@ function empForm(id) {
       <h3>Employment</h3>${F_JOB.map(d => fld(d, e[d[0]])).join('')}
       <h3>Payroll & Statutory</h3>${F_PAY.map(d => fld(d, e[d[0]])).join('')}
       <h3>Emergency Contact</h3>${F_EMG.map(d => fld(d, e[d[0]])).join('')}
+      <h3>Company Assets</h3>${F_ASSET.map(d => fld(d, e[d[0]])).join('')}
       <h3>Notes</h3>${F_NOTE.map(d => fld(d, e[d[0]])).join('')}
       <button class="btn mt">Save Employee</button>
     </form>
@@ -528,8 +683,6 @@ function empView(id) {
   const bal = Object.keys(LT)
     .filter(k => S.set.ent[k] > 0 || used(id, k, yr) > 0)
     .map(k => `<div class="kv"><span>${LT[k]}</span><b>${used(id, k, yr)}${S.set.ent[k] > 0 ? ' / ' + S.set.ent[k] : ''} days</b></div>`).join('');
-  const rec = S.leaves.filter(l => l.empId === id).sort((a, b) => b.start.localeCompare(a.start)).slice(0, 5);
-  const empAssets = S.assets.filter(a => a.empId === id);
 
   openModal(`
     ${mh('Employee Details')}
@@ -541,36 +694,17 @@ function empView(id) {
     <div class="btns">
       ${e.phone ? `<a class="btn s ghost" href="tel:${esc(e.phone)}">📞 Call</a>` : ''}
       ${e.phone ? `<a class="btn s ghost" href="https://wa.me/${esc(String(e.phone).replace(/\D/g, ''))}">💬 WhatsApp</a>` : ''}
-      <button class="btn s ghost" data-a="quickPayslip" data-id="${id}">🧾 Payslip</button>
-      <button class="btn s ghost" data-a="quickLetter" data-id="${id}">📄 Letter</button>
+      <button class="btn s ghost" data-a="payslipView" data-id="${id}">🧾 Payslip</button>
+      <button class="btn s ghost" data-a="letterNew" data-id="${id}">✉️ Letter</button>
     </div>
-
-    <h3>Company Assets Assigned (${empAssets.length})</h3>
-    <div class="card">
-      ${empAssets.length ? empAssets.map(a => `
-        <div class="kv">
-          <div>
-            <b style="display:block;text-align:left">${esc(a.item)}</b>
-            <span style="font-size:11.5px">${esc(a.serial || 'No Serial')} · Issued ${fmtD(a.date)}</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <span class="bdg ${a.returned ? 'ok' : 'wn'}">${a.returned ? 'Returned' : 'Active'}</span>
-            ${!a.returned ? `<button class="chip" data-a="assetRet" data-id="${a.id}" data-emp="${id}">Return</button>` : ''}
-            <button class="chip" data-a="assetDel" data-id="${a.id}" data-emp="${id}">✕</button>
-          </div>
-        </div>
-      `).join('') : '<div class="hint">No company assets assigned (laptop, keys, access card, etc.)</div>'}
-      <button class="btn s ghost mt" data-a="assetAddForm" data-id="${id}">+ Assign Company Asset</button>
-    </div>
-
     ${sec('Personal Details', F_PERSONAL.filter(d => d[0] !== 'name'))}
     ${sec('Employment', F_JOB)}
     ${sec('Payroll & Statutory', F_PAY)}
+    ${sec('Company Assets', F_ASSET)}
     ${sec('Emergency Contact', F_EMG)}
     ${sec('Notes', F_NOTE)}
     <h3>Leave Balance ${yr} (Used / Entitled)</h3>
     <div class="card">${bal || '<div class="hint">No leave entitlement configured</div>'}</div>
-    ${rec.length ? `<h3>Recent Leaves</h3><div class="card">${rec.map(l => `<div class="kv"><span>${fmtD(l.start)} · ${esc(LT[l.type])}</span><b>${l.days}d · ${esc(l.status)}</b></div>`).join('')}</div>` : ''}
     <div class="btns">
       <button class="btn" data-a="empEdit" data-id="${id}">✏️ Edit</button>
       <button class="btn dn" data-a="empDel" data-id="${id}">🗑 Delete</button>
@@ -578,36 +712,71 @@ function empView(id) {
   `);
 }
 
-function assetAddForm(empId) {
-  openModal(`
-    <form data-form="asset" data-emp="${empId}">
-      ${mh('Assign Company Asset')}
-      <label>Asset / Item Name *<input name="item" placeholder="e.g. Dell Latitude Laptop, Office Keys, Access Card" required></label>
-      <label>Serial No. / Tag ID<input name="serial" placeholder="e.g. SN-99482 / TAG-04"></label>
-      <label>Date Issued<input type="date" name="date" value="${today()}" required></label>
-      <label>Notes<input name="notes" placeholder="Condition or accessories included"></label>
-      <button class="btn">Assign Asset</button>
-    </form>
-  `);
-}
-
-/* ========== Leave & Visual Holiday Calendar (Module 5) ========== */
+/* ========== VIEW 3: LEAVE & PUBLIC HOLIDAY CALENDAR ========== */
 async function vLeave() {
-  const modeBar = `
+  const subTabs = `
     <div class="chips">
-      <button class="chip${S.lvTab === 'list' ? ' on' : ''}" data-a="lvTab" data-v="list">Leave Requests</button>
-      <button class="chip${S.lvTab === 'cal' ? ' on' : ''}" data-a="lvTab" data-v="cal">Holiday & Leave Calendar</button>
+      <button class="chip${S.leaveTab === 'list' ? ' on' : ''}" data-a="lvSub" data-v="list">Leave Requests</button>
+      <button class="chip${S.leaveTab === 'cal' ? ' on' : ''}" data-a="lvSub" data-v="cal">Calendar & Public Holidays</button>
     </div>
   `;
 
-  if (S.lvTab === 'cal') {
-    return modeBar + renderCalendar();
+  if (S.leaveTab === 'cal') {
+    const ym = S.calMonth;
+    const [y, m] = ym.split('-').map(Number);
+    const firstDay = new Date(y, m - 1, 1).getDay();
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const monthLeaves = S.leaves.filter(l => l.status === 'Approved' && (l.start.startsWith(ym) || l.end.startsWith(ym)));
+    const monthHols = Object.entries(MY_HOLIDAYS).filter(([d]) => d.startsWith(ym));
+
+    let cells = '';
+    for (let i = 0; i < firstDay; i++) cells += '<div class="cal-cell empty-c"></div>';
+    for (let day = 1; day <= daysInMonth; day++) {
+      const ds = `${ym}-${String(day).padStart(2, '0')}`;
+      const isHol = !!MY_HOLIDAYS[ds];
+      const isToday = ds === today();
+      const dayLvs = monthLeaves.filter(l => l.start <= ds && l.end >= ds);
+      cells += `
+        <div class="cal-cell${isToday ? ' is-today' : ''}${isHol ? ' is-hol' : ''}" title="${isHol ? esc(MY_HOLIDAYS[ds]) : ''}">
+          <span>${day}</span>
+          <div class="cal-pips">
+            ${isHol ? '<span class="cal-pip" style="background:#ef4444"></span>' : ''}
+            ${dayLvs.map(() => '<span class="cal-pip" style="background:#10b981"></span>').join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      ${subTabs}
+      <label>Select Month<input type="month" id="calM" value="${ym}" style="background:var(--surface)"></label>
+      <div class="card">
+        <div class="cal-grid">
+          <div class="cal-hdr">Sun</div><div class="cal-hdr">Mon</div><div class="cal-hdr">Tue</div>
+          <div class="cal-hdr">Wed</div><div class="cal-hdr">Thu</div><div class="cal-hdr">Fri</div><div class="cal-hdr">Sat</div>
+          ${cells}
+        </div>
+        <div class="hint mt" style="display:flex;gap:14px">
+          <span><b style="color:#ef4444">●</b> Public Holiday</span>
+          <span><b style="color:#10b981">●</b> Approved Staff Leave</span>
+        </div>
+      </div>
+      <h3>Public Holidays (${ym})</h3>
+      <div class="card">
+        ${monthHols.length ? monthHols.map(([d, name]) => `<div class="kv"><span>${esc(name)}</span><b>${fmtD(d)}</b></div>`).join('') : '<div class="hint">No public holidays this month</div>'}
+      </div>
+      <h3>Approved Leaves (${ym})</h3>
+      <div class="card">
+        ${monthLeaves.length ? monthLeaves.map(l => `<div class="kv"><span>${esc(empName(l.empId))} (${esc(l.type)})</span><b>${fmtD(l.start)} – ${fmtD(l.end)}</b></div>`).join('') : '<div class="hint">No approved leaves this month</div>'}
+      </div>
+    `;
   }
 
   const fs = ['All', 'Pending', 'Approved', 'Rejected'];
   const l = S.leaves.filter(x => S.lf === 'All' || x.status === S.lf).sort((a, b) => b.start.localeCompare(a.start));
 
-  return modeBar + `
+  return `
+    ${subTabs}
     <div class="chips">${fs.map(f => `<button class="chip${S.lf === f ? ' on' : ''}" data-a="lf" data-v="${f}">${f}</button>`).join('')}</div>
     ${l.length ? l.map(x => `
       <div class="card">
@@ -623,68 +792,6 @@ async function vLeave() {
         </div>
       </div>
     `).join('') : '<div class="empty">No leave records found.</div>'}
-  `;
-}
-
-function renderCalendar() {
-  const [yr, mo] = S.calYM.split('-').map(Number);
-  const firstDay = new Date(yr, mo - 1, 1).getDay();
-  const daysInMonth = new Date(yr, mo, 0).getDate();
-  const monthLabel = new Date(yr, mo - 1, 1).toLocaleDateString('en-MY', { month: 'long', year: 'numeric' });
-  const t = today();
-
-  let cells = '';
-  for (let i = 0; i < firstDay; i++) {
-    cells += '<div class="cal-cell empty"></div>';
-  }
-  for (let d = 1; d <= daysInMonth; d++) {
-    const ds = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const isPH = Boolean(MY_HOLIDAYS[ds]);
-    const dayLeaves = S.leaves.filter(l => l.status === 'Approved' && l.start <= ds && l.end >= ds);
-    const cls = ['cal-cell'];
-    if (ds === t) cls.push('today');
-    if (ds === S.calSel) cls.push('sel');
-
-    cells += `
-      <div class="${cls.join(' ')}" data-a="calPick" data-d="${ds}">
-        <span>${d}</span>
-        <div class="cal-dots">
-          ${isPH ? '<i class="dot-ph"></i>' : ''}
-          ${dayLeaves.length ? '<i class="dot-lv"></i>' : ''}
-        </div>
-      </div>
-    `;
-  }
-
-  const selPH = MY_HOLIDAYS[S.calSel];
-  const selLeaves = S.leaves.filter(l => l.status === 'Approved' && l.start <= S.calSel && l.end >= S.calSel);
-  const monthPHs = Object.keys(MY_HOLIDAYS).filter(k => k.startsWith(S.calYM)).sort();
-
-  return `
-    <div class="card">
-      <div class="cal-hdr">
-        <button class="btn s ghost" data-a="calNav" data-v="-1">◀</button>
-        <b>${esc(monthLabel)}</b>
-        <button class="btn s ghost" data-a="calNav" data-v="1">▶</button>
-      </div>
-      <div class="cal-grid">
-        <div class="cal-dow">Sun</div><div class="cal-dow">Mon</div><div class="cal-dow">Tue</div>
-        <div class="cal-dow">Wed</div><div class="cal-dow">Thu</div><div class="cal-dow">Fri</div><div class="cal-dow">Sat</div>
-        ${cells}
-      </div>
-      <div class="hint mt" style="display:flex;gap:14px;justify-content:center">
-        <span><b style="color:#ef4444">●</b> Public Holiday</span>
-        <span><b style="color:#10b981">●</b> Staff on Leave</span>
-      </div>
-    </div>
-
-    <h3>Selected Date: ${fmtD(S.calSel)}</h3>
-    <div class="card">
-      ${selPH ? `<div class="kv"><span>Public Holiday</span><b style="color:#f87171">${esc(selPH)}</b></div>` : ''}
-      ${selLeaves.length ? selLeaves.map(l => `<div class="kv"><span>${esc(empName(l.empId))}</span><b>${esc(LT[l.type])}</b></div>`).join('') : (!selPH ? '<div class="hint">No public holidays or approved staff leaves on this date.</div>' : '')}
-    </div>
-
-    ${monthPHs.length ? `<h3>Malaysia Public Holidays (${esc(monthLabel)})</h3><div class="card">${monthPHs.map(k => `<div class="kv"><span>${fmtD(k)}</span><b>${esc(MY_HOLIDAYS[k])}</b></div>`).join('')}</div>` : ''}
   `;
 }
 
@@ -726,18 +833,16 @@ function leaveForm() {
   });
 }
 
-/* ========== Attendance ========== */
+/* ========== VIEW 4: ATTENDANCE ========== */
 async function vAtt() {
   const d = S.attDate;
   const rs = await rq(store('attendance').getAll(IDBKeyRange.bound(d + '|', d + '|\uffff')));
   S.attMap = {};
   rs.forEach(r => S.attMap[r.empId] = r);
   const act = S.emp.filter(e => e.status === 'Active').sort(byName);
-  const ph = MY_HOLIDAYS[d];
 
   return `
     <label style="margin-bottom:10px">Date<input type="date" id="attD" value="${d}" style="background:var(--surface)"></label>
-    ${ph ? `<div class="card" style="border-color:rgba(239,68,68,0.35)"><b style="color:#f87171">Public Holiday:</b> ${esc(ph)}</div>` : ''}
     <div class="card" id="attSum"></div>
     <div class="btns" style="margin-top:0"><button class="btn s ghost" data-a="attAll">✔ Mark All Present</button></div>
     ${act.length ? act.map(e => {
@@ -773,183 +878,172 @@ function attSum() {
   if (el) el.innerHTML = '<b>Summary:</b> ' + Object.keys(ATT).map(k => `${ATT[k]} ${c[k] || 0}`).join(' · ');
 }
 
-/* ========== Payroll, Claims & Overtime (Modules 1 & 2) ========== */
-async function vPay() {
-  const tabs = `
+/* ========== VIEW 5: PAYROLL, CLAIMS & OVERTIME ========== */
+async function vFinance() {
+  const ym = S.payMonth;
+  const subTabs = `
     <div class="chips">
-      <button class="chip${S.payTab === 'payslip' ? ' on' : ''}" data-a="payTab" data-v="payslip">Payslip & Statutory</button>
-      <button class="chip${S.payTab === 'claims' ? ' on' : ''}" data-a="payTab" data-v="claims">Claims (${S.claims.filter(c => c.status === 'Pending').length})</button>
-      <button class="chip${S.payTab === 'ot' ? ' on' : ''}" data-a="payTab" data-v="ot">Overtime (${S.ot.filter(o => o.status === 'Pending').length})</button>
+      <button class="chip${S.finTab === 'payslip' ? ' on' : ''}" data-a="finSub" data-v="payslip">Payslips (PDF)</button>
+      <button class="chip${S.finTab === 'claims' ? ' on' : ''}" data-a="finSub" data-v="claims">Claims (${S.claims.filter(c => c.status === 'Pending').length})</button>
+      <button class="chip${S.finTab === 'ot' ? ' on' : ''}" data-a="finSub" data-v="ot">Overtime (${S.ot.filter(o => o.status === 'Pending').length})</button>
     </div>
   `;
 
-  if (S.payTab === 'claims') {
+  if (S.finTab === 'claims') {
     const list = S.claims.slice().sort((a, b) => b.date.localeCompare(a.date));
-    return tabs + `
-      <div class="btns" style="margin-top:0"><button class="btn" data-a="claimNew">+ Submit Expense Claim</button></div>
+    return `
+      ${subTabs}
+      <div class="btns" style="margin-top:0"><button class="btn s" data-a="claimNew">+ Submit Claim</button></div>
       ${list.length ? list.map(c => `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
             <b>${esc(empName(c.empId))}</b>
             <span class="bdg ${c.status === 'Approved' ? 'ok' : c.status === 'Rejected' ? 'dn' : 'wn'}">${esc(c.status)}</span>
           </div>
-          <div class="hint" style="margin-top:4px">${esc(c.category)} · ${fmtD(c.date)} · <b style="color:var(--accent)">${money(c.amount)}</b></div>
-          ${c.desc ? `<div style="margin-top:6px;font-size:13.5px">${esc(c.desc)}</div>` : ''}
-          ${c.receipt ? `<button class="btn s ghost mt" data-a="viewReceipt" data-id="${c.id}">🧾 View Receipt</button>` : ''}
+          <div class="hint" style="margin-top:4px">${esc(c.category)} · ${fmtD(c.date)} · <b style="color:var(--tx)">${money(c.amount)}</b></div>
+          ${c.notes ? `<div style="margin-top:5px;font-size:13px">${esc(c.notes)}</div>` : ''}
+          ${c.receipt ? `<div style="margin-top:8px"><img src="${c.receipt}" style="max-height:110px;border-radius:8px;border:1px solid var(--bd)" alt="Receipt"></div>` : ''}
           <div class="btns" style="margin-bottom:0">
-            ${c.status === 'Pending' ? `<button class="btn s ok" data-a="claimSet" data-id="${c.id}" data-v="Approved">Approve</button><button class="btn s dn" data-a="claimSet" data-id="${c.id}" data-v="Rejected">Reject</button>` : ''}
-            <button class="btn s ghost" data-a="claimDel" data-id="${c.id}">Delete</button>
+            ${c.status === 'Pending' ? `<button class="btn s ok" data-a="clSet" data-id="${c.id}" data-v="Approved">Approve</button><button class="btn s dn" data-a="clSet" data-id="${c.id}" data-v="Rejected">Reject</button>` : ''}
+            <button class="btn s ghost" data-a="clDel" data-id="${c.id}">Delete</button>
           </div>
         </div>
-      `).join('') : '<div class="empty">No expense claims recorded yet.</div>'}
+      `).join('') : '<div class="empty">No claim records yet.</div>'}
     `;
   }
 
-  if (S.payTab === 'ot') {
+  if (S.finTab === 'ot') {
     const list = S.ot.slice().sort((a, b) => b.date.localeCompare(a.date));
-    return tabs + `
-      <div class="btns" style="margin-top:0"><button class="btn" data-a="otNew">+ Log Overtime (OT)</button></div>
-      ${list.length ? list.map(o => `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <b>${esc(empName(o.empId))}</b>
-            <span class="bdg ${o.status === 'Approved' ? 'ok' : o.status === 'Rejected' ? 'dn' : 'wn'}">${esc(o.status)}</span>
+    return `
+      ${subTabs}
+      <div class="btns" style="margin-top:0"><button class="btn s" data-a="otNew">+ Log Overtime (OT)</button></div>
+      ${list.length ? list.map(o => {
+        const emp = S.emp.find(x => x.id === o.empId) || {};
+        const hrRate = Number(emp.salary || 0) / 26 / 8;
+        const est = hrRate * Number(o.hours || 0) * Number(o.rate || 1.5);
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <b>${esc(empName(o.empId))}</b>
+              <span class="bdg ${o.status === 'Approved' ? 'ok' : o.status === 'Rejected' ? 'dn' : 'wn'}">${esc(o.status)}</span>
+            </div>
+            <div class="hint" style="margin-top:4px">${fmtD(o.date)} · ${o.hours} hrs @ ${o.rate}x · <b style="color:var(--tx)">${money(est)}</b></div>
+            ${o.notes ? `<div style="margin-top:5px;font-size:13px">${esc(o.notes)}</div>` : ''}
+            <div class="btns" style="margin-bottom:0">
+              ${o.status === 'Pending' ? `<button class="btn s ok" data-a="otSet" data-id="${o.id}" data-v="Approved">Approve</button><button class="btn s dn" data-a="otSet" data-id="${o.id}" data-v="Rejected">Reject</button>` : ''}
+              <button class="btn s ghost" data-a="otDel" data-id="${o.id}">Delete</button>
+            </div>
           </div>
-          <div class="hint" style="margin-top:4px">${fmtD(o.date)} · ${o.hours} hrs @ ${o.rate}× · <b style="color:var(--accent)">${money(o.pay)}</b></div>
-          ${o.notes ? `<div style="margin-top:6px;font-size:13.5px">${esc(o.notes)}</div>` : ''}
-          <div class="btns" style="margin-bottom:0">
-            ${o.status === 'Pending' ? `<button class="btn s ok" data-a="otSet" data-id="${o.id}" data-v="Approved">Approve</button><button class="btn s dn" data-a="otSet" data-id="${o.id}" data-v="Rejected">Reject</button>` : ''}
-            <button class="btn s ghost" data-a="otDel" data-id="${o.id}">Delete</button>
-          </div>
-        </div>
-      `).join('') : '<div class="empty">No overtime logs recorded yet.</div>'}
+        `;
+      }).join('') : '<div class="empty">No overtime logs yet.</div>'}
     `;
   }
 
-  // Payslip & Statutory Calculator View
-  const act = S.emp.filter(e => e.status !== 'Resigned').sort(byName);
-  if (!act.length) return tabs + '<div class="empty">Add an employee first to generate payslips.</div>';
-
-  return tabs + `
-    <div class="card">
-      <label>Select Employee<select id="psEmp">${act.map(e => `<option value="${e.id}">${esc(e.name)} (${money(e.salary)})</option>`).join('')}</select></label>
-      <div class="g2">
-        <label>Salary Month<input type="month" id="psMonth" value="${today().slice(0, 7)}"></label>
-        <label>Fixed Allowance (RM)<input type="number" id="psAllow" value="0" min="0" step="0.01"></label>
-      </div>
-      <div class="g2">
-        <label>Bonus / Commission (RM)<input type="number" id="psBonus" value="0" min="0" step="0.01"></label>
-        <label>Other Deductions (RM)<input type="number" id="psDed" value="0" min="0" step="0.01"></label>
-      </div>
-      <div class="hint" id="psAutoInfo" style="margin-bottom:10px"></div>
-      <button class="btn" data-a="genPayslip">Generate Payslip & Print / PDF</button>
-    </div>
-    <div id="psPreview"></div>
+  const act = S.emp.filter(e => e.status === 'Active').sort(byName);
+  return `
+    ${subTabs}
+    <label>Payroll Month<input type="month" id="payM" value="${ym}" style="background:var(--surface)"></label>
+    ${act.length ? act.map(e => {
+      const p = calcPayroll(e, ym);
+      return `
+        <div class="row" data-a="payslipView" data-id="${e.id}">
+          ${av(e, 42)}
+          <div class="fl">
+            <b>${esc(e.name)}</b>
+            <small>Basic ${money(p.basic)} · Ded ${money(p.totalDed)}</small>
+          </div>
+          <div style="text-align:right">
+            <b style="color:var(--accent);font-size:14px">${money(p.netPay)}</b><br>
+            <small class="hint">View Slip →</small>
+          </div>
+        </div>
+      `;
+    }).join('') : '<div class="empty">No active staff to generate payslips.</div>'}
   `;
 }
 
-function updatePayslipPreview() {
-  const empEl = $('#psEmp');
-  if (!empEl) return;
-  const emp = S.emp.find(x => x.id === empEl.value);
-  if (!emp) return;
-  const ym = $('#psMonth').value || today().slice(0, 7);
-  const allow = Math.max(0, Number($('#psAllow').value) || 0);
-  const bonus = Math.max(0, Number($('#psBonus').value) || 0);
-  const otherDed = Math.max(0, Number($('#psDed').value) || 0);
+function payslipView(empId) {
+  const e = S.emp.find(x => x.id === empId);
+  if (!e) return;
+  const ym = S.payMonth;
+  const p = calcPayroll(e, ym);
+  const co = S.set.company || 'PocketHR Organization';
+  const addr = S.set.companyAddr || '';
 
-  // Pull Approved Claims & Approved OT for this employee in selected month
-  const monthClaims = S.claims
-    .filter(c => c.empId === emp.id && c.status === 'Approved' && c.date.startsWith(ym))
-    .reduce((s, c) => s + Number(c.amount || 0), 0);
-  const monthOT = S.ot
-    .filter(o => o.empId === emp.id && o.status === 'Approved' && o.date.startsWith(ym))
-    .reduce((s, o) => s + Number(o.pay || 0), 0);
-
-  const basic = Number(emp.salary || 0);
-  const statutoryBase = basic + allow + bonus + monthOT;
-  const stat = calcMalaysiaStatutory(statutoryBase);
-  const totalEarnings = statutoryBase + monthClaims;
-  const totalDeductions = stat.epfEmp + stat.socsoEmp + stat.eisEmp + otherDed;
-  const netPay = Math.max(0, totalEarnings - totalDeductions);
-
-  $('#psAutoInfo').innerHTML = `Auto-included for <b>${ym}</b>: Approved OT <b>${money(monthOT)}</b> · Approved Claims <b>${money(monthClaims)}</b>`;
-
-  const coName = (S.set.company || 'PocketHR Organization').trim();
-  const monthTitle = new Date(ym + '-01T00:00').toLocaleDateString('en-MY', { month: 'long', year: 'numeric' });
-
-  const docHtml = `
-    <div class="doc-paper" id="printableDoc">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:14px">
+  const slipHTML = `
+    <div class="doc-paper" id="payslipDoc">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
         <div>
-          <h2 style="font-size:17px;font-weight:800">${esc(coName)}</h2>
-          <div style="font-size:11.5px;color:#475569">SALARY PAYSLIP · ${esc(monthTitle.toUpperCase())}</div>
+          <h4>${esc(co)}</h4>
+          ${addr ? `<div class="doc-sub">${esc(addr)}</div>` : ''}
+          <div class="doc-sub" style="margin-top:4px;font-weight:700;color:#ea580c">SALARY PAYSLIP · ${esc(ym)}</div>
         </div>
-        <div style="text-align:right;font-size:11.5px;color:#475569">
-          <b>CONFIDENTIAL</b><br>Generated: ${fmtD(today())}
+        <div style="text-align:right;font-size:11.5px">
+          <b>Staff ID:</b> ${esc(e.staffNo || '-')}<br>
+          <b>NRIC:</b> ${esc(e.nric || '-')}<br>
+          <b>Bank:</b> ${esc(e.bank || '-')} (${esc(e.bankAcc || '-')})
         </div>
       </div>
-
-      <table class="doc-tbl" style="margin-bottom:14px">
-        <tr><td><b>Employee Name</b></td><td>${esc(emp.name)}</td><td><b>Staff ID</b></td><td>${esc(emp.staffNo || '-')}</td></tr>
-        <tr><td><b>NRIC / Passport</b></td><td>${esc(emp.nric || '-')}</td><td><b>Department</b></td><td>${esc(emp.department || '-')}</td></tr>
-        <tr><td><b>Position</b></td><td>${esc(emp.position || '-')}</td><td><b>Bank / Acc</b></td><td>${esc(emp.bank || '-')} ${esc(emp.bankAcc || '')}</td></tr>
-        <tr><td><b>EPF No.</b></td><td>${esc(emp.epf || '-')}</td><td><b>SOCSO / Tax</b></td><td>${esc(emp.socso || '-')} / ${esc(emp.tax || '-')}</td></tr>
-      </table>
-
+      <hr>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;margin-bottom:10px">
+        <div><b>Name:</b> ${esc(e.name)}</div>
+        <div><b>Department:</b> ${esc(e.department || '-')}</div>
+        <div><b>Position:</b> ${esc(e.position || '-')}</div>
+        <div><b>EPF / SOCSO:</b> ${esc(e.epf || '-')} / ${esc(e.socso || '-')}</div>
+      </div>
       <table class="doc-tbl">
-        <thead>
-          <tr><th>Earnings</th><th class="r">Amount (RM)</th><th>Deductions</th><th class="r">Amount (RM)</th></tr>
-        </thead>
+        <thead><tr><th>Earnings</th><th class="num">Amount (RM)</th><th>Deductions</th><th class="num">Amount (RM)</th></tr></thead>
         <tbody>
-          <tr><td>Basic Salary</td><td class="r">${basic.toFixed(2)}</td><td>EPF (KWSP Employee)</td><td class="r">${stat.epfEmp.toFixed(2)}</td></tr>
-          <tr><td>Fixed Allowance</td><td class="r">${allow.toFixed(2)}</td><td>SOCSO (PERKESO)</td><td class="r">${stat.socsoEmp.toFixed(2)}</td></tr>
-          <tr><td>Overtime (Approved)</td><td class="r">${monthOT.toFixed(2)}</td><td>EIS (SIP)</td><td class="r">${stat.eisEmp.toFixed(2)}</td></tr>
-          <tr><td>Bonus / Commission</td><td class="r">${bonus.toFixed(2)}</td><td>Other Deductions</td><td class="r">${otherDed.toFixed(2)}</td></tr>
-          <tr><td>Expense Claims (Reimb.)</td><td class="r">${monthClaims.toFixed(2)}</td><td></td><td></td></tr>
+          <tr><td>Basic Salary</td><td class="num">${p.basic.toFixed(2)}</td><td>EPF (KWSP Employee)</td><td class="num">${p.epfEmp.toFixed(2)}</td></tr>
+          <tr><td>Fixed Allowance</td><td class="num">${p.allow.toFixed(2)}</td><td>SOCSO (PERKESO)</td><td class="num">${p.socsoEmp.toFixed(2)}</td></tr>
+          <tr><td>Approved Overtime</td><td class="num">${p.otPay.toFixed(2)}</td><td>EIS (SIP)</td><td class="num">${p.eisEmp.toFixed(2)}</td></tr>
+          <tr><td>Approved Claims</td><td class="num">${p.claimPay.toFixed(2)}</td><td></td><td></td></tr>
           <tr style="font-weight:700;background:#f8fafc">
-            <td>Total Earnings</td><td class="r">${totalEarnings.toFixed(2)}</td>
-            <td>Total Deductions</td><td class="r">${totalDeductions.toFixed(2)}</td>
+            <td>Total Earnings</td><td class="num">${(p.grossStatutory + p.claimPay).toFixed(2)}</td>
+            <td>Total Deductions</td><td class="num">${p.totalDed.toFixed(2)}</td>
           </tr>
         </tbody>
       </table>
-
-      <div style="display:flex;justify-content:space-between;align-items:center;background:#0f172a;color:#fff;padding:12px 14px;border-radius:8px;margin-top:12px">
-        <span style="font-weight:600;font-size:13px">NET PAYABLE SALARY</span>
-        <span style="font-weight:800;font-size:18px;color:#fbbf24">${money(netPay)}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;background:#fff7ed;border:1px solid #fed7aa;padding:10px 14px;border-radius:8px;margin-top:10px">
+        <span style="font-weight:700;color:#9a3412">NET PAYABLE</span>
+        <span style="font-size:18px;font-weight:800;color:#ea580c">${money(p.netPay)}</span>
       </div>
-
-      <div style="margin-top:12px;font-size:11px;color:#475569;display:flex;justify-content:space-between">
-        <span>Employer Contributions: EPF RM ${stat.epfEr.toFixed(2)} · SOCSO RM ${stat.socsoEr.toFixed(2)} · EIS RM ${stat.eisEr.toFixed(2)}</span>
-        <span>Computer-generated payslip</span>
+      <div style="font-size:11px;color:#64748b;margin-top:10px">
+        Employer Contributions: EPF ${money(p.epfEr)} · SOCSO ${money(p.socsoEr)} · EIS ${money(p.eisEr)}<br>
+        This is a computer-generated payslip via PocketHR. No signature is required.
       </div>
-    </div>
-    <div class="btns">
-      <button class="btn" data-a="printDoc">🖨 Print / Save as PDF</button>
     </div>
   `;
 
-  $('#psPreview').innerHTML = docHtml;
+  openModal(`
+    ${mh('Payslip Preview')}
+    ${slipHTML}
+    <div class="btns mt">
+      <button class="btn" id="printSlipBtn">🖨 Save PDF / Print</button>
+    </div>
+  `, sh => {
+    sh.querySelector('#printSlipBtn').onclick = () => triggerPrint(slipHTML);
+  });
 }
 
 function claimForm() {
   const act = S.emp.filter(e => e.status !== 'Resigned').sort(byName);
   if (!act.length) { toast('Add an employee first'); return; }
-  formReceipt = null;
+  claimReceipt = null;
   openModal(`
     <form data-form="claim">
       ${mh('Submit Expense Claim')}
       <label>Employee<select name="empId">${act.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>
+      <label>Category<select name="category">${opts(CLAIM_CATS, CLAIM_CATS[0])}</select></label>
       <div class="g2">
-        <label>Category<select name="category">${opts(CLAIM_CATS, 'Medical')}</select></label>
         <label>Date<input type="date" name="date" value="${today()}" required></label>
+        <label>Amount (RM)<input type="number" name="amount" step="0.01" min="0.1" required></label>
       </div>
-      <label>Amount (RM) *<input type="number" name="amount" step="0.01" min="0.1" required></label>
-      <label>Description / Purpose<textarea name="desc" placeholder="e.g. Clinic visit receipt or client travel mileage"></textarea></label>
-      <label>Receipt Photo (Optional)
-        <input type="file" id="rcptIn" accept="image/*">
-      </label>
-      <div id="rcptPreview"></div>
+      <label>Description / Notes<textarea name="notes" placeholder="e.g. Client visit mileage / clinic receipt"></textarea></label>
+      <div class="ph" style="padding:12px">
+        <div id="rcpPreview" class="hint">No receipt image attached</div>
+        <label class="btn s ghost" style="margin:0;color:var(--tx)">📎 Attach Receipt<input type="file" id="rcpIn" accept="image/*" hidden></label>
+      </div>
       <label>Status<select name="status"><option>Pending</option><option>Approved</option></select></label>
       <button class="btn">Save Claim</button>
     </form>
@@ -962,151 +1056,272 @@ function otForm() {
   openModal(`
     <form data-form="ot">
       ${mh('Log Overtime (OT)')}
-      <label>Employee<select name="empId">${act.map(e => `<option value="${e.id}">${esc(e.name)} (${money(e.salary)})</option>`).join('')}</select></label>
+      <label>Employee<select name="empId">${act.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label>
       <div class="g2">
         <label>Date<input type="date" name="date" value="${today()}" required></label>
-        <label>Hours Worked *<input type="number" name="hours" step="0.5" min="0.5" value="2" required></label>
+        <label>Hours<input type="number" name="hours" step="0.5" min="0.5" required></label>
       </div>
-      <label>OT Multiplier Rate<select name="rate">${Object.keys(OT_RATES).map(k => `<option value="${k}">${OT_RATES[k]}</option>`).join('')}</select></label>
-      <div id="otCalcInfo" class="hint" style="margin:-6px 0 12px"></div>
-      <label>Task / Reason<input name="notes" placeholder="e.g. Server maintenance / Stock count"></label>
+      <label>OT Rate Multiplier<select name="rate">${Object.keys(OT_RATES).map(k => `<option value="${k}">${OT_RATES[k]}</option>`).join('')}</select></label>
+      <label>Task / Reason<textarea name="notes" placeholder="e.g. Month-end closing / system maintenance"></textarea></label>
       <label>Status<select name="status"><option>Pending</option><option>Approved</option></select></label>
       <button class="btn">Save Overtime</button>
     </form>
+  `);
+}
+
+/* ========== VIEW 6: OFFICIAL HR LETTERS (WITH FULL EDIT & SAVE!) ========== */
+const LETTER_TEMPLATES = {
+  offer: {
+    title: 'Offer of Employment',
+    build: (e, co) => ({
+      ref: `REF/${new Date().getFullYear()}/OFF/${e.staffNo || '001'}`,
+      subject: `OFFER OF EMPLOYMENT — ${String(e.position || 'EXECUTIVE').toUpperCase()}`,
+      body: `Dear ${e.name},
+
+Following our recent interview, ${co} is pleased to offer you the position of ${e.position || 'Staff'} in the ${e.department || 'Operations'} Department on a ${e.type || 'Permanent'} basis.
+
+1. Commencement Date: Your employment will commence on ${fmtLongD(e.joinDate || today())}.
+2. Remuneration: Your commencing basic monthly salary will be ${money(e.salary || 0)}${Number(e.allowance) > 0 ? ` with a fixed monthly allowance of ${money(e.allowance)}` : ''}.
+3. Statutory Contributions: Your salary will be subject to statutory EPF, SOCSO, and EIS contributions in accordance with Malaysian Labour Law.
+4. Working Hours & Leave: You will be entitled to annual leave and medical leave as per company policy upon confirmation.
+
+Please sign and return a duplicate copy of this letter as acceptance of our offer. We look forward to welcoming you to our team.`
+    })
+  },
+  confirm: {
+    title: 'Confirmation of Employment',
+    build: (e, co) => ({
+      ref: `REF/${new Date().getFullYear()}/CNF/${e.staffNo || '001'}`,
+      subject: `CONFIRMATION OF EMPLOYMENT`,
+      body: `Dear ${e.name},
+
+We are pleased to inform you that following the successful completion of your probationary period, the Management of ${co} has confirmed your appointment as ${e.position || 'Staff'} in the ${e.department || 'Operations'} Department effective ${fmtLongD(e.confirmDate || today())}.
+
+All other terms and conditions of your employment remain unchanged. We congratulate you on your confirmation and look forward to your continued dedication and contribution to the organization.`
+    })
+  },
+  verify: {
+    title: 'Employment Verification Letter',
+    build: (e, co) => ({
+      ref: `REF/${new Date().getFullYear()}/VER/${e.staffNo || '001'}`,
+      subject: `TO WHOM IT MAY CONCERN — CONFIRMATION OF EMPLOYMENT`,
+      body: `Dear Sir/Madam,
+
+This is to certify that ${e.name} (NRIC/Passport No: ${e.nric || '-'}) is a bona fide ${e.type || 'Permanent'} employee of ${co}.
+
+Employee Details:
+- Staff ID: ${e.staffNo || '-'}
+- Designation: ${e.position || '-'}
+- Department: ${e.department || '-'}
+- Date Joined: ${fmtLongD(e.joinDate || today())}
+- Current Monthly Basic Salary: ${money(e.salary || 0)}
+
+This letter is issued upon the request of the employee for official verification purposes only without any financial liability on the part of the company.`
+    })
+  },
+  warning: {
+    title: 'Official Warning Letter',
+    build: (e, co) => ({
+      ref: `REF/${new Date().getFullYear()}/WRN/${e.staffNo || '001'}`,
+      subject: `OFFICIAL WARNING LETTER — DISCIPLINARY / ATTENDANCE`,
+      body: `Dear ${e.name},
+
+This letter serves as a formal warning regarding your recent conduct / punctuality / work performance which falls below the expected standards of ${co}.
+
+Despite prior verbal reminders, we note that the issue has persisted. Please be advised that immediate and sustained improvement is required from the date of this letter. Failure to show satisfactory improvement may result in further disciplinary action, up to and including termination of employment.
+
+A copy of this letter will be placed in your personal HR file.`
+    })
+  }
+};
+
+async function vDocs() {
+  const saved = S.letters.slice().sort((a, b) => (b.updatedAt || b.date).localeCompare(a.updatedAt || a.date));
+  return `
+    <h3>Create New HR Letter</h3>
+    <div class="grid2">
+      <div class="stat pr" data-a="letterNew" data-tpl="offer">
+        <div class="stat-top"><small>Template</small><span class="stat-dot"></span></div>
+        <b style="font-size:15px">Offer Letter</b>
+      </div>
+      <div class="stat" data-a="letterNew" data-tpl="confirm">
+        <div class="stat-top"><small>Template</small><span class="stat-dot"></span></div>
+        <b style="font-size:15px">Confirmation</b>
+      </div>
+      <div class="stat" data-a="letterNew" data-tpl="verify">
+        <div class="stat-top"><small>Template</small><span class="stat-dot"></span></div>
+        <b style="font-size:15px">Verification</b>
+      </div>
+      <div class="stat" data-a="letterNew" data-tpl="warning">
+        <div class="stat-top"><small>Template</small><span class="stat-dot"></span></div>
+        <b style="font-size:15px">Warning Letter</b>
+      </div>
+    </div>
+
+    <h3>Saved & Edited Letters (${saved.length})</h3>
+    ${saved.length ? saved.map(lt => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="min-width:0">
+            <b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(lt.subject)}</b>
+            <div class="hint" style="margin-top:3px">To: ${esc(lt.recipientName)} · ${fmtD(lt.date)} · ${esc(lt.ref)}</div>
+          </div>
+          <span class="bdg in">Saved</span>
+        </div>
+        <div class="btns" style="margin-bottom:0">
+          <button class="btn s" data-a="letterEdit" data-id="${lt.id}">✏️ Edit</button>
+          <button class="btn s ghost" data-a="letterPreview" data-id="${lt.id}">👁 View / PDF</button>
+          <button class="btn s ghost" data-a="letterDel" data-id="${lt.id}">🗑</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty">No saved letters yet.<br>Select a template above to draft, edit, and save letters.</div>'}
+  `;
+}
+
+function letterEditor({ empId = '', tplKey = 'offer', existing = null } = {}) {
+  const act = S.emp.slice().sort(byName);
+  const co = S.set.company || 'PocketHR Organization';
+  const defaultEmp = empId ? S.emp.find(x => x.id === empId) : act[0];
+
+  const initialData = existing || (() => {
+    const e = defaultEmp || { name: 'Employee Name', position: 'Executive', department: 'Operations', salary: 2500, joinDate: today(), staffNo: 'EMP001' };
+    const built = (LETTER_TEMPLATES[tplKey] || LETTER_TEMPLATES.offer).build(e, co);
+    return {
+      id: '',
+      empId: defaultEmp ? defaultEmp.id : '',
+      tplKey,
+      date: today(),
+      ref: built.ref,
+      recipientName: e.name,
+      recipientAddr: e.address || '',
+      subject: built.subject,
+      body: built.body,
+      signatoryName: 'Human Resources Manager',
+      signatoryTitle: co
+    };
+  })();
+
+  openModal(`
+    <form data-form="letter" data-id="${initialData.id || ''}">
+      ${mh(existing ? 'Edit Saved Letter' : 'Draft & Edit Letter')}
+      ${!existing && act.length ? `
+        <div class="g2">
+          <label>Select Staff
+            <select id="ltrEmpSel">
+              ${act.map(e => `<option value="${e.id}"${e.id === initialData.empId ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}
+            </select>
+          </label>
+          <label>Template
+            <select id="ltrTplSel">
+              ${Object.keys(LETTER_TEMPLATES).map(k => `<option value="${k}"${k === initialData.tplKey ? ' selected' : ''}>${LETTER_TEMPLATES[k].title}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+      ` : ''}
+      <div class="g2">
+        <label>Letter Date<input type="date" name="date" value="${esc(initialData.date)}" required></label>
+        <label>Reference No.<input type="text" name="ref" value="${esc(initialData.ref)}" required></label>
+      </div>
+      <label>Recipient Name<input type="text" name="recipientName" value="${esc(initialData.recipientName)}" required></label>
+      <label>Recipient Address (Optional)<textarea name="recipientAddr" style="min-height:54px">${esc(initialData.recipientAddr)}</textarea></label>
+      <label>Subject / Title<input type="text" name="subject" value="${esc(initialData.subject)}" required></label>
+      <label>Letter Content (Editable)<textarea name="body" style="min-height:210px;line-height:1.6" required>${esc(initialData.body)}</textarea></label>
+      <div class="g2">
+        <label>Signatory Name<input type="text" name="signatoryName" value="${esc(initialData.signatoryName)}"></label>
+        <label>Signatory Title / Org<input type="text" name="signatoryTitle" value="${esc(initialData.signatoryTitle)}"></label>
+      </div>
+      <div class="btns">
+        <button type="submit" class="btn">💾 Save Letter</button>
+        <button type="button" class="btn ghost" id="ltrPreviewBtn">👁 Preview & PDF</button>
+      </div>
+    </form>
   `, sh => {
     const f = sh.querySelector('form');
-    const calc = () => {
-      const emp = S.emp.find(x => x.id === f.empId.value);
-      const basic = Number(emp && emp.salary || 0);
-      const hrRate = basic / 26 / 8; // Standard Malaysia Employment Act ORP/HRP formula
-      const hrs = Number(f.hours.value) || 0;
-      const mult = Number(f.rate.value) || 1.5;
-      const pay = hrRate * hrs * mult;
-      $('#otCalcInfo').innerHTML = `Hourly Rate: <b>${money(hrRate)}/hr</b> · Estimated OT Pay: <b style="color:var(--accent)">${money(pay)}</b>`;
-    };
-    ['empId', 'hours', 'rate'].forEach(n => f[n].addEventListener('change', calc));
-    f.hours.addEventListener('input', calc);
-    calc();
-  });
-}
-
-/* ========== Official HR Letter Generator (Module 4) ========== */
-function openLetterModal(preEmpId) {
-  const act = S.emp.slice().sort(byName);
-  if (!act.length) { toast('Add an employee first'); return; }
-  openModal(`
-    ${mh('Official HR Letter Generator')}
-    <label>Select Employee<select id="ltrEmp">${act.map(e => `<option value="${e.id}"${e.id === preEmpId ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>
-    <label>Letter Template
-      <select id="ltrType">
-        <option value="offer">Offer of Employment (Surat Tawaran)</option>
-        <option value="confirm">Confirmation of Employment (Pengesahan Jawatan)</option>
-        <option value="verify">Employment Verification (Pengesahan Majikan / Bank)</option>
-        <option value="warning">Official Warning Letter (Surat Amaran)</option>
-      </select>
-    </label>
-    <label>Custom Clause / Reason (Optional)<textarea id="ltrNote" placeholder="e.g. Probation period 3 months, or reason for warning letter..."></textarea></label>
-    <div id="ltrPreview"></div>
-    <div class="btns">
-      <button class="btn" data-a="printDoc">🖨 Print / Save as PDF</button>
-    </div>
-  `, () => {
-    const renderLtr = () => {
-      const emp = S.emp.find(x => x.id === $('#ltrEmp').value);
+    const regen = () => {
+      const eSel = sh.querySelector('#ltrEmpSel');
+      const tSel = sh.querySelector('#ltrTplSel');
+      if (!eSel || !tSel) return;
+      const emp = S.emp.find(x => x.id === eSel.value);
       if (!emp) return;
-      const type = $('#ltrType').value;
-      const note = ($('#ltrNote').value || '').trim();
-      const co = (S.set.company || 'PocketHR Organization').trim();
-      const dt = fmtD(today());
-
-      let subject = '', body = '';
-      if (type === 'offer') {
-        subject = 'OFFER OF EMPLOYMENT';
-        body = `
-          <p>Dear <b>${esc(emp.name)}</b> (NRIC/Passport: ${esc(emp.nric || '-')}),</p>
-          <p>We are pleased to offer you employment with <b>${esc(co)}</b> on the following terms and conditions:</p>
-          <ul>
-            <li><b>Position:</b> ${esc(emp.position || '-')} (${esc(emp.department || '-')})</li>
-            <li><b>Employment Type:</b> ${esc(emp.type || 'Permanent')}</li>
-            <li><b>Commencement Date:</b> ${fmtD(emp.joinDate || today())}</li>
-            <li><b>Monthly Basic Salary:</b> ${money(emp.salary)} (subject to statutory EPF, SOCSO & EIS deductions)</li>
-          </ul>
-          ${note ? `<p><b>Additional Terms:</b> ${esc(note)}</p>` : ''}
-          <p>Please sign and return a copy of this letter to confirm your acceptance.</p>
-        `;
-      } else if (type === 'confirm') {
-        subject = 'CONFIRMATION OF EMPLOYMENT';
-        body = `
-          <p>Dear <b>${esc(emp.name)}</b> (Staff ID: ${esc(emp.staffNo || '-')}),</p>
-          <p>Following the successful completion of your probationary period, the management of <b>${esc(co)}</b> is pleased to confirm your appointment as <b>${esc(emp.position || '-')}</b> in the <b>${esc(emp.department || '-')}</b> department effective <b>${fmtD(emp.confirmDate || today())}</b>.</p>
-          ${note ? `<p>${esc(note)}</p>` : ''}
-          <p>We congratulate you on your confirmation and look forward to your continued contribution to the organization.</p>
-        `;
-      } else if (type === 'verify') {
-        subject = 'TO WHOM IT MAY CONCERN: CONFIRMATION OF EMPLOYMENT';
-        body = `
-          <p>This is to certify that <b>${esc(emp.name)}</b> (NRIC/Passport No: <b>${esc(emp.nric || '-')}</b>) is a bona fide employee of <b>${esc(co)}</b>.</p>
-          <ul>
-            <li><b>Staff ID:</b> ${esc(emp.staffNo || '-')}</li>
-            <li><b>Designation:</b> ${esc(emp.position || '-')} (${esc(emp.department || '-')})</li>
-            <li><b>Date Joined:</b> ${fmtD(emp.joinDate)}</li>
-            <li><b>Employment Status:</b> ${esc(emp.status)} (${esc(emp.type)})</li>
-            <li><b>Current Monthly Basic Salary:</b> ${money(emp.salary)}</li>
-          </ul>
-          <p>${note ? esc(note) : 'This letter is issued upon the request of the employee for official purposes.'}</p>
-        `;
-      } else {
-        subject = 'OFFICIAL WARNING LETTER';
-        body = `
-          <p>Dear <b>${esc(emp.name)}</b> (Staff ID: ${esc(emp.staffNo || '-')}),</p>
-          <p>This letter serves as an official warning regarding your conduct/work performance as <b>${esc(emp.position || '-')}</b> at <b>${esc(co)}</b>.</p>
-          <p><b>Details of Concern:</b> ${note ? esc(note) : 'Failure to adhere to company attendance and operational standards.'}</p>
-          <p>You are required to take immediate corrective action. Please be advised that any recurrence may result in further disciplinary action, up to and including termination of employment.</p>
-        `;
-      }
-
-      $('#ltrPreview').innerHTML = `
-        <div class="doc-paper" id="printableDoc">
-          <div style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px">
-            <h2 style="font-size:17px;font-weight:800">${esc(co)}</h2>
-            <div style="font-size:11.5px;color:#475569">Human Resources Department · Ref: HR/${new Date().getFullYear()}/${esc(emp.staffNo || '001')}</div>
-          </div>
-          <div style="margin-bottom:14px;font-size:12.5px;color:#334155">Date: <b>${dt}</b></div>
-          <div style="font-weight:800;font-size:14px;text-decoration:underline;margin-bottom:12px">${subject}</div>
-          ${body}
-          <div style="margin-top:28px;display:flex;justify-content:space-between;gap:20px;font-size:12px">
-            <div>_________________________<br><b>Authorized Signatory</b><br>${esc(co)}</div>
-            <div>_________________________<br><b>Employee Acknowledgment</b><br>${esc(emp.name)}</div>
-          </div>
-        </div>
-      `;
+      const built = LETTER_TEMPLATES[tSel.value].build(emp, co);
+      f.ref.value = built.ref;
+      f.recipientName.value = emp.name;
+      f.recipientAddr.value = emp.address || '';
+      f.subject.value = built.subject;
+      f.body.value = built.body;
     };
+    const eSel = sh.querySelector('#ltrEmpSel');
+    const tSel = sh.querySelector('#ltrTplSel');
+    if (eSel) eSel.addEventListener('change', regen);
+    if (tSel) tSel.addEventListener('change', regen);
 
-    $('#ltrEmp').addEventListener('change', renderLtr);
-    $('#ltrType').addEventListener('change', renderLtr);
-    $('#ltrNote').addEventListener('input', renderLtr);
-    renderLtr();
+    sh.querySelector('#ltrPreviewBtn').onclick = () => {
+      const data = Object.fromEntries(new FormData(f));
+      renderLetterPreview(data, false);
+    };
   });
 }
 
-/* ========== More / Settings ========== */
+function buildLetterPaperHTML(lt) {
+  const co = S.set.company || 'PocketHR Organization';
+  const addr = S.set.companyAddr || '';
+  return `
+    <div class="doc-paper">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+        <div>
+          <h4>${esc(co)}</h4>
+          ${addr ? `<div class="doc-sub">${esc(addr)}</div>` : ''}
+        </div>
+        <div style="text-align:right;font-size:11.5px;color:#475569">
+          <b>Ref:</b> ${esc(lt.ref)}<br>
+          <b>Date:</b> ${fmtLongD(lt.date)}
+        </div>
+      </div>
+      <hr>
+      <div style="margin-bottom:14px;font-size:12.5px">
+        <b>${esc(lt.recipientName)}</b>
+        ${lt.recipientAddr ? `<div style="white-space:pre-line;color:#475569">${esc(lt.recipientAddr)}</div>` : ''}
+      </div>
+      <div style="font-weight:800;font-size:13.5px;margin-bottom:12px;text-decoration:underline">${esc(lt.subject)}</div>
+      <div style="white-space:pre-line;font-size:12.8px;line-height:1.68;color:#1e293b">${esc(lt.body)}</div>
+      <div style="margin-top:28px;font-size:12.5px">
+        Yours faithfully,<br><br><br>
+        <b>____________________________</b><br>
+        <b>${esc(lt.signatoryName || 'Human Resources')}</b><br>
+        <span style="color:#64748b">${esc(lt.signatoryTitle || co)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderLetterPreview(lt, canEdit = true) {
+  const paper = buildLetterPaperHTML(lt);
+  openModal(`
+    ${mh('Official Letter Preview')}
+    ${paper}
+    <div class="btns mt">
+      ${canEdit && lt.id ? `<button class="btn ghost" data-a="letterEdit" data-id="${lt.id}">✏️ Edit Letter</button>` : ''}
+      <button class="btn" id="printLtrBtn">🖨 Save PDF / Print</button>
+    </div>
+  `, sh => {
+    sh.querySelector('#printLtrBtn').onclick = () => triggerPrint(paper);
+  });
+}
+
+/* ========== VIEW 7: MORE / SETTINGS ========== */
 async function vMore() {
   const s = S.set;
   return `
-    <h3>Organization</h3>
-    <div class="card"><label style="margin:0">Company / Organization Name<input data-s="company" placeholder="e.g. Madrasah Miftahul Ulum" value="${esc(s.company)}"></label></div>
-    <h3>HR Tools</h3>
+    <h3>Organization Profile</h3>
     <div class="card">
-      <div class="btns" style="margin:0">
-        <button class="btn s ghost" data-a="goLetters">📄 Official HR Letters</button>
-        <button class="btn s ghost" data-a="goCal">📅 Holiday Calendar</button>
-      </div>
+      <label>Company / Organization Name<input data-s="company" placeholder="e.g. Madrasah Miftahul Ulum" value="${esc(s.company)}"></label>
+      <label style="margin:0">Company Address (For Payslips & Letters)<textarea data-s="companyAddr" placeholder="No. 12, Jalan Utama, 43100 Hulu Langat, Selangor">${esc(s.companyAddr || '')}</textarea></label>
     </div>
-    <h3>Payroll & Statutory Rates (%)</h3>
+    <h3>Statutory Rates (%)</h3>
     <div class="card">
       <div class="g2">
-        <label style="margin:0">Employee EPF (%)<input type="number" min="0" max="20" step="0.5" data-s="epfEmpRate" value="${s.epfEmpRate || 11}"></label>
-        <label style="margin:0">Employer EPF (%)<input type="number" min="0" max="20" step="0.5" data-s="epfErRate" value="${s.epfErRate || 13}"></label>
+        <label style="margin:0">EPF Employee (%)<input type="number" min="0" max="30" step="0.5" data-s="epfEmp" value="${s.epfEmp ?? 11}"></label>
+        <label style="margin:0">EPF Employer (%)<input type="number" min="0" max="30" step="0.5" data-s="epfEr" value="${s.epfEr ?? 13}"></label>
       </div>
     </div>
     <h3>Departments</h3>
@@ -1133,7 +1348,7 @@ async function vMore() {
     </div>
     <h3>Backup & Restore</h3>
     <div class="card">
-      <div class="hint">Data is stored locally on this device. Export regular backups to Google Drive, iCloud, or email.</div>
+      <div class="hint">Includes employees, photos, leaves, attendance, claims, OT, and saved letters.</div>
       <div class="btns">
         <button class="btn" data-a="backup">⬇ Backup (JSON)</button>
         <label class="btn ghost" style="margin:0;color:var(--tx)">⬆ Restore<input type="file" id="restoreIn" accept=".json,application/json" hidden></label>
@@ -1159,7 +1374,7 @@ async function drawStor() {
   if (!el) return;
   let ph = 0, n = 0;
   Object.values(S.photos).forEach(p => { ph += p.length * 0.75; n++; });
-  let txt = `Employees: ${S.emp.length} · Claims: ${S.claims.length} · OT: ${S.ot.length} · Assets: ${S.assets.length}`;
+  let txt = `Employees: ${S.emp.length} · Photos: ${n} (~${(ph / 1024).toFixed(0)} KB) · Saved Letters: ${S.letters.length}`;
   try {
     if (navigator.storage && navigator.storage.estimate) {
       const e = await navigator.storage.estimate();
@@ -1169,15 +1384,24 @@ async function drawStor() {
   el.innerHTML = txt;
 }
 
-/* ========== Render ========== */
-const V = { dash: vDash, emp: vEmp, leave: vLeave, att: vAtt, pay: vPay, more: vMore };
-const TITLES = { dash: 'Dashboard', emp: 'Employees', leave: 'Leave & Calendar', att: 'Attendance', pay: 'Payroll & Claims', more: 'Settings' };
+/* ========== Render & Navigation ========== */
+const V = { dash: vDash, emp: vEmp, leave: vLeave, att: vAtt, fin: vFinance, docs: vDocs, more: vMore };
+const TITLES = {
+  dash: 'Command Center',
+  emp: 'Staff Directory',
+  leave: 'Leave & Holidays',
+  att: 'Attendance',
+  fin: 'Payroll & Claims',
+  docs: 'HR Letters',
+  more: 'Settings'
+};
 const TABS = [
   ['dash', 'Home', 'dash'],
   ['emp', 'Staff', 'users'],
   ['leave', 'Leave', 'cal'],
   ['att', 'Attend', 'clock'],
-  ['pay', 'Payroll', 'pay'],
+  ['fin', 'Payroll', 'wallet'],
+  ['docs', 'Letters', 'doc'],
   ['more', 'More', 'more']
 ];
 
@@ -1195,19 +1419,14 @@ async function render() {
     ? '<button class="ib" data-a="empNew" aria-label="Add Employee">' + ic('plus') + '</button>'
     : S.view === 'leave'
       ? '<button class="ib" data-a="leaveNew" aria-label="New Leave">' + ic('plus') + '</button>'
-      : '';
+      : S.view === 'docs'
+        ? '<button class="ib" data-a="letterNew" aria-label="New Letter">' + ic('plus') + '</button>'
+        : '';
+
   $('#tabs').innerHTML = TABS.map(t => `<button data-a="tab" data-v="${t[0]}" class="${S.view === t[0] ? 'on' : ''}">${ic(t[2])}${t[1]}</button>`).join('');
   $('#app').innerHTML = await V[S.view]();
   if (S.view === 'emp') drawEmp();
   if (S.view === 'att') attSum();
-  if (S.view === 'pay' && S.payTab === 'payslip') {
-    updatePayslipPreview();
-    ['#psEmp', '#psMonth', '#psAllow', '#psBonus', '#psDed'].forEach(sel => {
-      const el = $(sel);
-      if (el) el.addEventListener('input', updatePayslipPreview);
-      if (el) el.addEventListener('change', updatePayslipPreview);
-    });
-  }
   if (S.view === 'more') drawStor();
 }
 
@@ -1240,6 +1459,10 @@ const csv = rows => '\ufeff' + rows.map(r => r.map(c => {
 const A = {
   close: closeModal,
   tab: el => { S.view = el.dataset.v; render(); window.scrollTo(0, 0); },
+  goEmp: () => { S.view = 'emp'; render(); },
+  goLeave: () => { S.view = 'leave'; S.leaveTab = 'list'; render(); },
+  goPayroll: () => { S.view = 'fin'; S.finTab = 'payslip'; render(); },
+  toggleMoney: () => { S.hideMoney = !S.hideMoney; render(); },
   empNew: () => empForm(),
   empView: el => empView(el.dataset.id),
   empEdit: el => empForm(el.dataset.id),
@@ -1248,13 +1471,16 @@ const A = {
     if (!confirm('Delete this employee and all their records?')) return;
     await dbDel('employees', id);
     await dbDel('photos', id);
-    const lv = S.leaves.filter(l => l.empId === id).map(l => l.id);
-    await bulkDel('leaves', lv);
+    await bulkDel('leaves', S.leaves.filter(l => l.empId === id).map(l => l.id));
+    await bulkDel('claims', S.claims.filter(c => c.empId === id).map(c => c.id));
+    await bulkDel('ot', S.ot.filter(o => o.empId === id).map(o => o.id));
     const at = (await dbAll('attendance')).filter(r => r.empId === id).map(r => r.id);
     await bulkDel('attendance', at);
     S.emp = S.emp.filter(e => e.id !== id);
     delete S.photos[id];
     S.leaves = S.leaves.filter(l => l.empId !== id);
+    S.claims = S.claims.filter(c => c.empId !== id);
+    S.ot = S.ot.filter(o => o.empId !== id);
     closeModal();
     render();
     toast('Employee deleted');
@@ -1263,30 +1489,9 @@ const A = {
     formPhoto = null;
     $('#phBox').innerHTML = phBox($('form [name=name]').value);
   },
-  assetAddForm: el => assetAddForm(el.dataset.id),
-  assetRet: async el => {
-    const a = S.assets.find(x => x.id === el.dataset.id);
-    if (a) { a.returned = today(); await dbPut('assets', a); empView(el.dataset.emp); toast('Asset marked returned'); }
-  },
-  assetDel: async el => {
-    await dbDel('assets', el.dataset.id);
-    S.assets = S.assets.filter(x => x.id !== el.dataset.id);
-    empView(el.dataset.emp);
-    toast('Asset removed');
-  },
+  lvSub: el => { S.leaveTab = el.dataset.v; render(); },
   lf: el => { S.lf = el.dataset.v; render(); },
-  lvTab: el => { S.lvTab = el.dataset.v; render(); },
-  calNav: el => {
-    const [y, m] = S.calYM.split('-').map(Number);
-    const d = new Date(y, m - 1 + Number(el.dataset.v), 1);
-    S.calYM = iso(d).slice(0, 7);
-    S.calSel = S.calYM + '-01';
-    render();
-  },
-  calPick: el => { S.calSel = el.dataset.d; render(); },
-  goCal: () => { S.view = 'leave'; S.lvTab = 'cal'; render(); },
   leaveNew: () => leaveForm(),
-  goLeavePend: () => { S.view = 'leave'; S.lvTab = 'list'; S.lf = 'Pending'; render(); },
   lvSet: async el => {
     const l = S.leaves.find(x => x.id === el.dataset.id);
     l.status = el.dataset.v;
@@ -1302,6 +1507,54 @@ const A = {
     render();
     toast('Leave deleted');
   },
+  finSub: el => { S.finTab = el.dataset.v; render(); },
+  payslipView: el => payslipView(el.dataset.id),
+  claimNew: () => claimForm(),
+  clSet: async el => {
+    const c = S.claims.find(x => x.id === el.dataset.id);
+    c.status = el.dataset.v;
+    await dbPut('claims', c);
+    render();
+    toast(`Claim ${c.status.toLowerCase()}`);
+  },
+  clDel: async el => {
+    if (!confirm('Delete this claim?')) return;
+    await dbDel('claims', el.dataset.id);
+    S.claims = S.claims.filter(x => x.id !== el.dataset.id);
+    render();
+    toast('Claim deleted');
+  },
+  otNew: () => otForm(),
+  otSet: async el => {
+    const o = S.ot.find(x => x.id === el.dataset.id);
+    o.status = el.dataset.v;
+    await dbPut('ot', o);
+    render();
+    toast(`Overtime ${o.status.toLowerCase()}`);
+  },
+  otDel: async el => {
+    if (!confirm('Delete this OT record?')) return;
+    await dbDel('ot', el.dataset.id);
+    S.ot = S.ot.filter(x => x.id !== el.dataset.id);
+    render();
+    toast('OT deleted');
+  },
+  letterNew: el => letterEditor({ empId: el.dataset.id || '', tplKey: el.dataset.tpl || 'offer' }),
+  letterEdit: el => {
+    const lt = S.letters.find(x => x.id === el.dataset.id);
+    if (lt) letterEditor({ existing: lt });
+  },
+  letterPreview: el => {
+    const lt = S.letters.find(x => x.id === el.dataset.id);
+    if (lt) renderLetterPreview(lt, true);
+  },
+  letterDel: async el => {
+    if (!confirm('Delete this saved letter?')) return;
+    await dbDel('letters', el.dataset.id);
+    S.letters = S.letters.filter(x => x.id !== el.dataset.id);
+    render();
+    toast('Letter deleted');
+  },
   attAll: async () => {
     const d = S.attDate, arr = [];
     S.emp.filter(e => e.status === 'Active').forEach(e => {
@@ -1313,66 +1566,6 @@ const A = {
     render();
     toast(`${arr.length} marked Present`);
   },
-  payTab: el => { S.payTab = el.dataset.v; render(); },
-  goPayslip: () => { S.view = 'pay'; S.payTab = 'payslip'; render(); },
-  goClaimsPend: () => { S.view = 'pay'; S.payTab = 'claims'; render(); },
-  quickPayslip: el => {
-    const id = el.dataset.id;
-    closeModal();
-    S.view = 'pay';
-    S.payTab = 'payslip';
-    render().then(() => {
-      const sel = $('#psEmp');
-      if (sel) { sel.value = id; updatePayslipPreview(); }
-    });
-  },
-  genPayslip: () => updatePayslipPreview(),
-  claimNew: () => claimForm(),
-  claimSet: async el => {
-    const c = S.claims.find(x => x.id === el.dataset.id);
-    c.status = el.dataset.v;
-    await dbPut('claims', c);
-    render();
-    toast(`Claim ${c.status.toLowerCase()}`);
-  },
-  claimDel: async el => {
-    if (!confirm('Delete this claim?')) return;
-    await dbDel('claims', el.dataset.id);
-    S.claims = S.claims.filter(x => x.id !== el.dataset.id);
-    render();
-    toast('Claim deleted');
-  },
-  viewReceipt: el => {
-    const c = S.claims.find(x => x.id === el.dataset.id);
-    if (!c || !c.receipt) return;
-    openModal(`${mh('Receipt Image')}<img src="${c.receipt}" style="width:100%;border-radius:10px">`);
-  },
-  otNew: () => otForm(),
-  otSet: async el => {
-    const o = S.ot.find(x => x.id === el.dataset.id);
-    o.status = el.dataset.v;
-    await dbPut('overtime', o);
-    render();
-    toast(`Overtime ${o.status.toLowerCase()}`);
-  },
-  otDel: async el => {
-    if (!confirm('Delete this overtime record?')) return;
-    await dbDel('overtime', el.dataset.id);
-    S.ot = S.ot.filter(x => x.id !== el.dataset.id);
-    render();
-    toast('Overtime deleted');
-  },
-  goLetters: () => openLetterModal(),
-  quickLetter: el => {
-    const id = el.dataset.id;
-    openLetterModal(id);
-  },
-  printDoc: () => {
-    const doc = $('#printableDoc');
-    if (!doc) return;
-    $('#printArea').innerHTML = doc.outerHTML;
-    window.print();
-  },
   deptAdd: async () => {
     const v = $('#newDept').value.trim();
     if (!v || S.set.departments.includes(v)) return;
@@ -1382,7 +1575,7 @@ const A = {
   },
   deptDel: async el => {
     const d = S.set.departments[+el.dataset.i];
-    if (S.emp.some(e => e.department === d) && !confirm('Employees are assigned to this department. Remove from list anyway?')) return;
+    if (S.emp.some(e => e.department === d) && !confirm('Employees are assigned to this department. Remove anyway?')) return;
     S.set.departments.splice(+el.dataset.i, 1);
     await saveSet();
     render();
@@ -1424,8 +1617,8 @@ const A = {
       leaves: await dbAll('leaves'),
       attendance: await dbAll('attendance'),
       claims: await dbAll('claims'),
-      overtime: await dbAll('overtime'),
-      assets: await dbAll('assets')
+      ot: await dbAll('ot'),
+      letters: await dbAll('letters')
     };
     saveFile(`pockethr-backup-${today()}.json`, JSON.stringify(data), 'application/json');
   },
@@ -1454,13 +1647,8 @@ const A = {
   wipe: async () => {
     if (!confirm('ERASE ALL DATA? This action cannot be undone.')) return;
     if (!confirm('Are you sure? Export a backup first.')) return;
-    for (const n of ['employees', 'photos', 'leaves', 'attendance', 'claims', 'overtime', 'assets', 'kv']) await dbClear(n);
-    S.emp = [];
-    S.photos = {};
-    S.leaves = [];
-    S.claims = [];
-    S.ot = [];
-    S.assets = [];
+    for (const n of ['employees', 'photos', 'leaves', 'attendance', 'claims', 'ot', 'letters', 'kv']) await dbClear(n);
+    S.emp = []; S.photos = {}; S.leaves = []; S.claims = []; S.ot = []; S.letters = [];
     S.set = JSON.parse(JSON.stringify(DEF));
     render();
     toast('All data erased');
@@ -1485,24 +1673,23 @@ document.addEventListener('change', async e => {
   if (t.id === 'fdept') { S.fl.dept = t.value; drawEmp(); }
   else if (t.id === 'fstat') { S.fl.status = t.value; drawEmp(); }
   else if (t.id === 'attD') { S.attDate = t.value || today(); render(); }
+  else if (t.id === 'calM') { S.calMonth = t.value || today().slice(0, 7); render(); }
+  else if (t.id === 'payM') { S.payMonth = t.value || today().slice(0, 7); render(); }
   else if (t.id === 'phIn' && t.files[0]) {
     try {
       formPhoto = await compressImage(t.files[0]);
       $('#phBox').innerHTML = phBox();
       toast(`Photo ~${Math.round(formPhoto.length * 0.75 / 1024)} KB`);
-    } catch (x) {
-      toast('Could not read image');
-    }
+    } catch (x) { toast('Could not read image'); }
     t.value = '';
   }
-  else if (t.id === 'rcptIn' && t.files[0]) {
+  else if (t.id === 'rcpIn' && t.files[0]) {
     try {
-      formReceipt = await compressReceipt(t.files[0]);
-      $('#rcptPreview').innerHTML = `<img src="${formReceipt}" class="rcpt-img">`;
-      toast(`Receipt attached (~${Math.round(formReceipt.length * 0.75 / 1024)} KB)`);
-    } catch (x) {
-      toast('Could not read receipt image');
-    }
+      claimReceipt = await compressImage(t.files[0], 480, 0.72);
+      $('#rcpPreview').innerHTML = `<img src="${claimReceipt}" style="max-height:90px;border-radius:8px" alt="Receipt">`;
+      toast('Receipt attached');
+    } catch (x) { toast('Could not read receipt'); }
+    t.value = '';
   }
   else if (t.id === 'restoreIn' && t.files[0]) { restore(t.files[0]); t.value = ''; }
   else if (t.dataset.s) {
@@ -1549,7 +1736,11 @@ document.addEventListener('submit', async e => {
     if (!v.name) { toast('Full name is required'); return; }
     if (v.nric && S.emp.some(x => x.nric && x.nric === v.nric && x.id !== id) && !confirm('This NRIC/Passport already exists. Continue anyway?')) return;
 
-    const emp = Object.assign({}, old || {}, v, { id: old ? old.id : uid(), salary: +v.salary || 0 });
+    const emp = Object.assign({}, old || {}, v, {
+      id: old ? old.id : uid(),
+      salary: +v.salary || 0,
+      allowance: +v.allowance || 0
+    });
     if (!emp.staffNo) emp.staffNo = nextNo();
     await dbPut('employees', emp);
 
@@ -1566,7 +1757,7 @@ document.addEventListener('submit', async e => {
     else S.emp.push(emp);
     closeModal();
     render();
-    toast('Saved');
+    toast('Employee saved');
   }
   else if (f.dataset.form === 'leave') {
     const v = Object.fromEntries(new FormData(f));
@@ -1583,45 +1774,52 @@ document.addEventListener('submit', async e => {
     S.leaves.push(l);
     closeModal();
     S.view = 'leave';
-    S.lvTab = 'list';
+    S.leaveTab = 'list';
     S.lf = 'All';
     render();
-    toast('Saved');
+    toast('Leave saved');
   }
   else if (f.dataset.form === 'claim') {
     const v = Object.fromEntries(new FormData(f));
     v.amount = +v.amount;
     if (!(v.amount > 0)) { toast('Invalid claim amount'); return; }
-    const c = Object.assign({ id: uid(), receipt: formReceipt || '' }, v);
+    const c = Object.assign({ id: uid(), receipt: claimReceipt || '', created: today() }, v);
     await dbPut('claims', c);
     S.claims.push(c);
     closeModal();
+    S.view = 'fin';
+    S.finTab = 'claims';
     render();
-    toast('Claim submitted');
+    toast('Claim saved');
   }
   else if (f.dataset.form === 'ot') {
     const v = Object.fromEntries(new FormData(f));
-    const emp = S.emp.find(x => x.id === v.empId);
-    const basic = Number(emp && emp.salary || 0);
-    const hrRate = basic / 26 / 8;
-    const hours = +v.hours || 0;
-    const rate = +v.rate || 1.5;
-    const pay = Number((hrRate * hours * rate).toFixed(2));
-    const o = Object.assign({ id: uid(), hours, rate, pay }, v);
-    await dbPut('overtime', o);
+    v.hours = +v.hours;
+    if (!(v.hours > 0)) { toast('Invalid OT hours'); return; }
+    const o = Object.assign({ id: uid(), created: today() }, v);
+    await dbPut('ot', o);
     S.ot.push(o);
     closeModal();
+    S.view = 'fin';
+    S.finTab = 'ot';
     render();
     toast('Overtime logged');
   }
-  else if (f.dataset.form === 'asset') {
-    const empId = f.dataset.emp;
+  else if (f.dataset.form === 'letter') {
+    const id = f.dataset.id;
     const v = Object.fromEntries(new FormData(f));
-    const a = Object.assign({ id: uid(), empId, returned: '' }, v);
-    await dbPut('assets', a);
-    S.assets.push(a);
-    empView(empId);
-    toast('Asset assigned');
+    const lt = Object.assign({}, v, {
+      id: id || uid(),
+      updatedAt: new Date().toISOString()
+    });
+    await dbPut('letters', lt);
+    const idx = S.letters.findIndex(x => x.id === lt.id);
+    if (idx >= 0) S.letters[idx] = lt;
+    else S.letters.push(lt);
+    closeModal();
+    S.view = 'docs';
+    render();
+    toast('Letter saved!');
   }
 });
 
@@ -1634,14 +1832,14 @@ async function restore(file) {
     if (d.app !== 'hr-offline') throw 0;
     if (!confirm(`Overwrite all current data with backup (${(d.employees || []).length} employees)?`)) return;
 
-    for (const n of ['employees', 'photos', 'leaves', 'attendance', 'claims', 'overtime', 'assets']) await dbClear(n);
+    for (const n of ['employees', 'photos', 'leaves', 'attendance', 'claims', 'ot', 'letters']) await dbClear(n);
     await bulkPut('employees', d.employees || []);
     await bulkPut('photos', d.photos || []);
     await bulkPut('leaves', d.leaves || []);
     await bulkPut('attendance', d.attendance || []);
     await bulkPut('claims', d.claims || []);
-    await bulkPut('overtime', d.overtime || []);
-    await bulkPut('assets', d.assets || []);
+    await bulkPut('ot', d.ot || []);
+    await bulkPut('letters', d.letters || []);
 
     S.set = Object.assign(JSON.parse(JSON.stringify(DEF)), d.settings || {});
     S.set.ent = Object.assign({}, DEF.ent, S.set.ent);
@@ -1695,13 +1893,10 @@ async function load() {
     gender: normVal(e.gender),
     marital: normVal(e.marital)
   }));
-  S.leaves = (await dbAll('leaves')).map(l => ({
-    ...l,
-    status: normVal(l.status)
-  }));
+  S.leaves = (await dbAll('leaves')).map(l => ({ ...l, status: normVal(l.status) }));
   S.claims = await dbAll('claims');
-  S.ot = await dbAll('overtime');
-  S.assets = await dbAll('assets');
+  S.ot = await dbAll('ot');
+  S.letters = await dbAll('letters');
   S.photos = {};
   (await dbAll('photos')).forEach(p => S.photos[p.id] = p.d);
 

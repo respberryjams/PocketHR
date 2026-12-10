@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#111521">
+  <meta name="theme-color" content="#090b10">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
+  <header class="top no-print">
     <div class="in">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
@@ -40,21 +40,21 @@
         </div>
         <div class="brand-txt">
           <div class="brand-name" id="brandMain">Pocket<span>HR</span></div>
-          <div class="brand-sub" id="ttl">Dashboard</div>
+          <div class="brand-sub" id="ttl">Command Center</div>
         </div>
       </div>
       <div id="act"></div>
     </div>
   </header>
 
-  <main id="app"></main>
+  <main id="app" class="no-print"></main>
 
-  <nav class="tabs" id="tabs"></nav>
-  <div id="modal"></div>
-  <div id="toast"></div>
-  <div id="printArea" class="print-only"></div>
+  <nav class="tabs no-print" id="tabs"></nav>
+  <div id="modal" class="no-print"></div>
+  <div id="printArea"></div>
+  <div id="toast" class="no-print"></div>
 
-  <div id="lock">
+  <div id="lock" class="no-print">
     <div class="lock-box">
       <img src="icon-192.png" class="lock-emblem" alt="PocketHR">
       <h2>Pocket<span>HR</span></h2>
