@@ -714,72 +714,68 @@ function empView(id) {
 
 /* ========== VIEW 3: LEAVE & PUBLIC HOLIDAY CALENDAR ========== */
 async function vLeave() {
-  const subTabs = `
-    <div class="chips">
-      <button class="chip${S.leaveTab === 'list' ? ' on' : ''}" data-a="lvSub" data-v="list">Leave Requests</button>
-      <button class="chip${S.leaveTab === 'cal' ? ' on' : ''}" data-a="lvSub" data-v="cal">Calendar & Public Holidays</button>
-    </div>
-  `;
+  const ym = S.calMonth || today().slice(0, 7);
+  const [y, m] = ym.split('-').map(Number);
+  const firstDay = new Date(y, m - 1, 1).getDay();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const monthName = new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const t = today();
+  const monthLeaves = S.leaves.filter(l => l.status === 'Approved' && (l.start.startsWith(ym) || l.end.startsWith(ym)));
+  const monthHols = Object.entries(MY_HOLIDAYS).filter(([d]) => d.startsWith(ym)).sort((a, b) => a[0].localeCompare(b[0]));
 
-  if (S.leaveTab === 'cal') {
-    const ym = S.calMonth;
-    const [y, m] = ym.split('-').map(Number);
-    const firstDay = new Date(y, m - 1, 1).getDay();
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const monthLeaves = S.leaves.filter(l => l.status === 'Approved' && (l.start.startsWith(ym) || l.end.startsWith(ym)));
-    const monthHols = Object.entries(MY_HOLIDAYS).filter(([d]) => d.startsWith(ym));
-
-    let cells = '';
-    for (let i = 0; i < firstDay; i++) cells += '<div class="cal-cell empty-c"></div>';
-    for (let day = 1; day <= daysInMonth; day++) {
-      const ds = `${ym}-${String(day).padStart(2, '0')}`;
-      const isHol = !!MY_HOLIDAYS[ds];
-      const isToday = ds === today();
-      const dayLvs = monthLeaves.filter(l => l.start <= ds && l.end >= ds);
-      cells += `
-        <div class="cal-cell${isToday ? ' is-today' : ''}${isHol ? ' is-hol' : ''}" title="${isHol ? esc(MY_HOLIDAYS[ds]) : ''}">
-          <span>${day}</span>
-          <div class="cal-pips">
-            ${isHol ? '<span class="cal-pip" style="background:#ef4444"></span>' : ''}
-            ${dayLvs.map(() => '<span class="cal-pip" style="background:#10b981"></span>').join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    return `
-      ${subTabs}
-      <label>Select Month<input type="month" id="calM" value="${ym}" style="background:var(--surface)"></label>
-      <div class="card">
-        <div class="cal-grid">
-          <div class="cal-hdr">Sun</div><div class="cal-hdr">Mon</div><div class="cal-hdr">Tue</div>
-          <div class="cal-hdr">Wed</div><div class="cal-hdr">Thu</div><div class="cal-hdr">Fri</div><div class="cal-hdr">Sat</div>
-          ${cells}
-        </div>
-        <div class="hint mt" style="display:flex;gap:14px">
-          <span><b style="color:#ef4444">●</b> Public Holiday</span>
-          <span><b style="color:#10b981">●</b> Approved Staff Leave</span>
-        </div>
-      </div>
-      <h3>Public Holidays (${ym})</h3>
-      <div class="card">
-        ${monthHols.length ? monthHols.map(([d, name]) => `<div class="kv"><span>${esc(name)}</span><b>${fmtD(d)}</b></div>`).join('') : '<div class="hint">No public holidays this month</div>'}
-      </div>
-      <h3>Approved Leaves (${ym})</h3>
-      <div class="card">
-        ${monthLeaves.length ? monthLeaves.map(l => `<div class="kv"><span>${esc(empName(l.empId))} (${esc(l.type)})</span><b>${fmtD(l.start)} – ${fmtD(l.end)}</b></div>`).join('') : '<div class="hint">No approved leaves this month</div>'}
-      </div>
-    `;
+  let cells = '';
+  for (let i = 0; i < firstDay; i++) cells += '<div class="cal-cell empty-c"></div>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const ds = `${ym}-${String(day).padStart(2, '0')}`;
+    const isHol = !!MY_HOLIDAYS[ds];
+    const isToday = ds === t;
+    const dayLvs = monthLeaves.filter(l => l.start <= ds && l.end >= ds);
+    cells += `
+      <div class="cal-cell${isToday ? ' is-today' : ''}${isHol ? ' is-hol' : ''}${dayLvs.length ? ' has-lv' : ''}" style="animation-delay:${day * 14}ms" ${isHol ? `title="${esc(MY_HOLIDAYS[ds])}"` : ''}>
+        <span class="cal-d">${day}</span>
+        ${isHol ? '<i class="cal-hol-dot"></i>' : ''}
+        ${dayLvs.length ? `<div class="cal-pips">${dayLvs.slice(0, 3).map(() => '<i class="cal-pip"></i>').join('')}</div>` : ''}
+      </div>`;
   }
 
   const fs = ['All', 'Pending', 'Approved', 'Rejected'];
   const l = S.leaves.filter(x => S.lf === 'All' || x.status === S.lf).sort((a, b) => b.start.localeCompare(a.start));
 
   return `
-    ${subTabs}
+    <div class="cal-wrap">
+      <div class="cal-top">
+        <button class="cal-nav" data-a="calNav" data-v="-1" aria-label="Previous month">‹</button>
+        <div class="cal-title"><b>${monthName}</b><small>${monthHols.length} public holiday · ${monthLeaves.length} staff leave</small></div>
+        <button class="cal-nav" data-a="calNav" data-v="1" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-hdr">Sun</div><div class="cal-hdr">Mon</div><div class="cal-hdr">Tue</div>
+        <div class="cal-hdr">Wed</div><div class="cal-hdr">Thu</div><div class="cal-hdr">Fri</div><div class="cal-hdr">Sat</div>
+        ${cells}
+      </div>
+      <div class="cal-legend">
+        <span><i class="lg hol"></i>Public Holiday</span>
+        <span><i class="lg lv"></i>Staff Leave</span>
+        <span><i class="lg td"></i>Today</span>
+      </div>
+    </div>
+
+    <h3>Public Holidays · ${monthName}</h3>
+    ${monthHols.length ? `<div class="hol-list">${monthHols.map(([d, name], i) => {
+      const wd = new Date(d + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short' });
+      return `<div class="hol-item" style="animation-delay:${i * 60}ms">
+        <div class="hol-date"><b>${Number(d.slice(8))}</b><small>${wd}</small></div>
+        <div class="hol-name">${esc(name)}</div>
+      </div>`;
+    }).join('')}</div>` : '<div class="card hint">No public holidays this month</div>'}
+
+    ${monthLeaves.length ? `<h3>Staff on Leave · ${monthName}</h3>
+      <div class="card">${monthLeaves.map(x => `<div class="kv"><span>${esc(empName(x.empId))} (${esc(x.type)})</span><b>${fmtD(x.start)} – ${fmtD(x.end)}</b></div>`).join('')}</div>` : ''}
+
+    <h3>Leave Requests</h3>
     <div class="chips">${fs.map(f => `<button class="chip${S.lf === f ? ' on' : ''}" data-a="lf" data-v="${f}">${f}</button>`).join('')}</div>
     ${l.length ? l.map(x => `
-      <div class="card">
+      <div class="card lv-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <b>${esc(empName(x.empId))}</b>
           <span class="bdg ${x.status === 'Approved' ? 'ok' : x.status === 'Rejected' ? 'dn' : 'wn'}">${esc(x.status)}</span>
@@ -1494,6 +1490,12 @@ const A = {
   tab: el => { S.view = el.dataset.v; render(); window.scrollTo(0, 0); },
   goEmp: () => { S.view = 'emp'; render(); },
   goLeave: () => { S.view = 'leave'; S.leaveTab = 'list'; render(); },
+  calNav: el => {
+    const [yy, mm] = (S.calMonth || today().slice(0, 7)).split('-').map(Number);
+    const d = new Date(yy, mm - 1 + Number(el.dataset.v), 1);
+    S.calMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    render();
+  },
   goPayroll: () => { S.view = 'fin'; S.finTab = 'payslip'; render(); },
   toggleMoney: () => { S.hideMoney = !S.hideMoney; render(); },
   empNew: () => empForm(),
